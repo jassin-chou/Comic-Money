@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './lib/useStore.js';
-import { applyTheme, sha256, todayKey } from './lib/utils.js';
+import { applyTheme, sha256, todayKey, money, sumBy } from './lib/utils.js';
+import { useMedia } from './lib/useMedia.js';
 import Home from './views/Home.jsx';
 import Reports from './views/Reports.jsx';
 import Search from './views/Search.jsx';
@@ -21,6 +22,7 @@ export default function App() {
   const [locked, setLocked] = useState(() => Boolean(localStorage.getItem('cm-pin')));
   const [theme, setThemeState] = useState(() => localStorage.getItem('cm-theme') || 'candy');
   const hiddenAt = useRef(0);
+  const isDesktop = useMedia();
 
   const toast = (m) => { setToastMsg(m); clearTimeout(toast.t); toast.t = setTimeout(() => setToastMsg(''), 2200); };
 
@@ -69,17 +71,50 @@ export default function App() {
   const openEdit = (r) => setForm(r);
   const go = (v, sec = null) => { setView(v); setSection(sec); setDrawer(false); window.scrollTo(0, 0); };
 
+  const monthKey = todayKey().slice(0, 7);
+  const monthList = s.records.filter((r) => r.date?.startsWith(monthKey));
+  const navItems = [
+    ['home-list', '🏠', '明細', view === 'home' && homeMode === 'list', () => { setHomeMode('list'); go('home'); }],
+    ['home-cal', '📅', '日曆', view === 'home' && homeMode === 'calendar', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
+    ['reports', '📊', '報表', view === 'reports', () => go('reports')],
+    ['search', '🔍', '搜尋', view === 'search', () => go('search')],
+    ['settings', '⚙️', '設定', view === 'settings', () => go('settings', isDesktop ? 'theme' : null)],
+  ];
+
   return (
-    <div className="app">
+    <div className={`app ${isDesktop ? 'desktop' : 'mobile'}`}>
+      <aside className="side-nav">
+        <div className="brand">
+          <img src="./icon.svg" alt="" />
+          <div><b>漫畫記帳</b><small>Comic Money</small></div>
+        </div>
+        <button className="side-add" onClick={() => setForm({ type: 'expense', date: defaultDate(period) })}>＋ 記一筆</button>
+        <nav>
+          {navItems.map(([k, i, l, on, f]) => (
+            <button key={k} className={`side-item ${on ? 'on' : ''}`} onClick={f}><span>{i}</span>{l}</button>
+          ))}
+        </nav>
+        <div className="side-month">
+          <small>本月（{Number(monthKey.slice(5))}月）</small>
+          <div><span className="hl exp">支出</span><b>{money(sumBy(monthList, 'expense'))}</b></div>
+          <div><span className="hl inc">收入</span><b>{money(sumBy(monthList, 'income'))}</b></div>
+        </div>
+        <button className="side-user" onClick={() => go('settings', 'ledger')}>
+          {s.user.photo ? <img src={s.user.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar-sm">🙂</span>}
+          <span className="grow"><b>{s.ledger.name}</b><small>{s.user.name}</small></span>
+          <span className="chev">›</span>
+        </button>
+      </aside>
+
       <main className="phone">
         {s.mode === 'local' && view === 'home' && <div className="local-banner">本機試用模式 · 資料僅存在此瀏覽器</div>}
         {view === 'home' && (
-          <Home s={s} period={period} setPeriod={setPeriod} onEdit={openEdit} onMenu={() => setDrawer(true)}
+          <Home s={s} period={period} setPeriod={setPeriod} onEdit={openEdit} onMenu={() => setDrawer(true)} isDesktop={isDesktop}
             onReport={(t) => { setReportType(t); go('reports'); }} homeMode={homeMode} setHomeMode={setHomeMode} />
         )}
-        {view === 'reports' && <Reports key={reportType} s={s} initialType={reportType} onEdit={openEdit} />}
+        {view === 'reports' && <Reports key={reportType} s={s} initialType={reportType} onEdit={openEdit} isDesktop={isDesktop} />}
         {view === 'search' && <Search s={s} onEdit={openEdit} />}
-        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} toast={toast} />}
+        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} toast={toast} isDesktop={isDesktop} />}
       </main>
 
       <nav className="bottom-nav">

@@ -72,6 +72,7 @@ export default function Reports({ s, initialType = 'expense', onEdit }) {
         <div className="stat card"><small>結餘</small><b className={inc - exp < 0 ? 'neg' : ''}>{signed(inc - exp)}</b></div>
       </div>
 
+      <div className="report-layout">
       <div className="card report-card">
         <div className="seg wide">
           <button className={type === 'expense' ? 'on exp' : ''} onClick={() => { setType('expense'); setOpenCat(null); }}>支出分類</button>
@@ -103,7 +104,7 @@ export default function Reports({ s, initialType = 'expense', onEdit }) {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card trend-card">
         <h3 className="card-title">收支趨勢</h3>
         <div className="trend">
           {trend.map((b) => (
@@ -117,6 +118,7 @@ export default function Reports({ s, initialType = 'expense', onEdit }) {
           ))}
         </div>
         <div className="legend"><span><i className="e" />支出</span><span><i className="i" />收入</span></div>
+      </div>
       </div>
     </div>
   );

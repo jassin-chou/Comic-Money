@@ -13,33 +13,34 @@ const SECTIONS = [
   ['account', '👤', '帳號'],
 ];
 
-export default function Settings({ s, section, setSection, theme, setTheme, toast }) {
-  if (!section) {
-    return (
-      <div className="page">
-        <h1 className="page-title">設定</h1>
-        <div className="card menu-list">
-          {SECTIONS.map(([k, i, l]) => (
-            <button key={k} className="menu-item" onClick={() => setSection(k)}>
-              <span className="menu-ic">{i}</span><span>{l}</span><span className="chev">›</span>
-            </button>
-          ))}
-        </div>
-        <p className="foot-hint">{s.mode === 'local' ? '⚠️ 本機試用模式：資料只存在這個瀏覽器' : '☁️ 已連線 Firebase，資料自動雲端同步'}</p>
+export default function Settings({ s, section, setSection, theme, setTheme, toast, isDesktop }) {
+  const current = section || (isDesktop ? 'theme' : null);
+  const menu = (
+    <div className="settings-menu">
+      <h1 className="page-title">設定</h1>
+      <div className="card menu-list">
+        {SECTIONS.map(([k, i, l]) => (
+          <button key={k} className={`menu-item ${isDesktop && current === k ? 'on' : ''}`} onClick={() => setSection(k)}>
+            <span className="menu-ic">{i}</span><span>{l}</span><span className="chev">›</span>
+          </button>
+        ))}
       </div>
-    );
-  }
-  const title = SECTIONS.find((x) => x[0] === section)?.[2];
-  const Comp = { theme: ThemePanel, categories: CategoryPanel, recurring: RecurringPanel, budget: BudgetPanel, ledger: LedgerPanel, lock: LockPanel, reminder: ReminderPanel, data: DataPanel, account: AccountPanel }[section];
-  return (
-    <div className="page">
-      <div className="page-head">
-        <button className="icon-btn" onClick={() => setSection(null)} aria-label="返回">‹</button>
-        <h1 className="page-title">{title}</h1>
-      </div>
-      <Comp s={s} theme={theme} setTheme={setTheme} toast={toast} />
+      <p className="foot-hint">{s.mode === 'local' ? '⚠️ 本機試用模式：資料只存在這個瀏覽器' : '☁️ 已連線 Firebase，資料自動雲端同步'}</p>
     </div>
   );
+  if (!current) return <div className="page">{menu}</div>;
+  const title = SECTIONS.find((x) => x[0] === current)?.[2];
+  const Comp = { theme: ThemePanel, categories: CategoryPanel, recurring: RecurringPanel, budget: BudgetPanel, ledger: LedgerPanel, lock: LockPanel, reminder: ReminderPanel, data: DataPanel, account: AccountPanel }[current];
+  const panel = (
+    <div className="settings-panel">
+      <div className="page-head">
+        {!isDesktop && <button className="icon-btn" onClick={() => setSection(null)} aria-label="返回">‹</button>}
+        <h1 className="page-title">{title}</h1>
+      </div>
+      <Comp key={current} s={s} theme={theme} setTheme={setTheme} toast={toast} />
+    </div>
+  );
+  return <div className="page settings-page">{isDesktop && menu}{panel}</div>;
 }
 
 // ---------------- 主題 ----------------

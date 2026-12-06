@@ -17,7 +17,7 @@ export function byCategory(list, type, catMap) {
     .sort((a, b) => b.value - a.value);
 }
 
-export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, homeMode, setHomeMode }) {
+export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, homeMode, setHomeMode, isDesktop }) {
   const [hide, setHide] = useState(() => localStorage.getItem('cm-hide') === '1');
   const [showTotal, setShowTotal] = useState(() => localStorage.getItem('cm-total') !== '0');
   const list = useMemo(() => periodRecords(s.records, period), [s.records, period]);
@@ -57,6 +57,8 @@ export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, h
         </button>
       </header>
 
+      <div className="home-grid">
+      <div className="home-left">
       <section className="summary">
         <div className="sum-label left">
           <span className="hl exp">{unit}支出</span>
@@ -88,13 +90,50 @@ export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, h
           </div>
         )}
       </section>
+      {isDesktop && (
+        <section className="card side-rank">
+          <div className="card-title-row">
+            <h3 className="card-title">{unit}支出排行</h3>
+            <button className="link-btn" onClick={() => onReport('expense')}>看報表 ›</button>
+          </div>
+          {expCats.length === 0 && <p className="muted">還沒有支出紀錄</p>}
+          {expCats.slice(0, 6).map((c) => (
+            <div className="rank-row" key={c.id}>
+              <span className="cat-icon sm" style={{ background: c.color }}>{c.cat?.icon || '❔'}</span>
+              <span className="rank-main">
+                <span className="rank-top"><span>{c.cat?.name || '已刪除分類'}</span><span>{((c.value / exp) * 100).toFixed(0)}%</span></span>
+                <span className="bar"><i style={{ width: `${(c.value / expCats[0].value) * 100}%`, background: c.color }} /></span>
+              </span>
+              <b>{money(c.value)}</b>
+            </div>
+          ))}
+          <div className="mini-stats">
+            <div><small>筆數</small><b>{list.length}</b></div>
+            <div><small>日均支出</small><b>{money(avgDaily(exp, period))}</b></div>
+            <div><small>{unit}結餘</small><b className={inc - exp < 0 ? 'neg' : 'pos'}>{signed(inc - exp)}</b></div>
+          </div>
+        </section>
+      )}
+      </div>
 
+      <div className="home-right">
+      {isDesktop && (
+        <div className="right-head">
+          <h2>{homeMode === 'calendar' && period.mode === 'month' ? '日曆' : '收支明細'}</h2>
+          <div className="seg small">
+            <button className={homeMode !== 'calendar' || period.mode !== 'month' ? 'on' : ''} onClick={() => setHomeMode('list')}>📋 列表</button>
+            <button className={homeMode === 'calendar' && period.mode === 'month' ? 'on' : ''} onClick={() => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); }}>📅 日曆</button>
+          </div>
+        </div>
+      )}
       {homeMode === 'calendar' && period.mode === 'month' ? (
         <CalendarView s={s} period={period} onEdit={onEdit} />
       ) : (
         <RecordList records={list} catMap={s.catMap} onEdit={onEdit} members={s.ledger?.memberNames} />
       )}
-      <p className="foot-hint">共 {list.length} 筆 · 平均每日支出 {money(avgDaily(exp, period))}</p>
+      {!isDesktop && <p className="foot-hint">共 {list.length} 筆 · 平均每日支出 {money(avgDaily(exp, period))}</p>}
+      </div>
+      </div>
     </div>
   );
 }
