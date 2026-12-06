@@ -4,7 +4,7 @@ import { CatGlyph, ICON_GROUPS } from '../lib/icons.jsx';
 import { parseImport, planImport } from '../lib/importer.js';
 import {
   Palette, Tags, Repeat, Target, Users, Lock, BellRing, FileDown, CircleUser, ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
-  Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus,
+  Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus, Maximize, Minimize,
 } from 'lucide-react';
 
 const SECTIONS = [
@@ -19,7 +19,7 @@ const SECTIONS = [
   ['account', CircleUser, '帳號'],
 ];
 
-export default function Settings({ s, section, setSection, theme, setTheme, font, setFont, toast, isDesktop }) {
+export default function Settings({ s, section, setSection, theme, setTheme, font, setFont, toast, isDesktop, fs, onFullscreen }) {
   const current = section || (isDesktop ? 'theme' : null);
   const menu = (
     <div className="settings-menu">
@@ -43,16 +43,26 @@ export default function Settings({ s, section, setSection, theme, setTheme, font
         {!isDesktop && <button className="icon-btn" onClick={() => setSection(null)} aria-label="返回"><ChevronLeft size={22} strokeWidth={2.6} /></button>}
         <h1 className="page-title">{title}</h1>
       </div>
-      <Comp key={current} s={s} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} />
+      <Comp key={current} s={s} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} fs={fs} onFullscreen={onFullscreen} />
     </div>
   );
   return <div className="page settings-page">{isDesktop && menu}{panel}</div>;
 }
 
 // ---------------- 主題 ----------------
-function ThemePanel({ theme, setTheme, font, setFont }) {
+function ThemePanel({ theme, setTheme, font, setFont, fs, onFullscreen }) {
   return (
     <>
+    <div className="card fs-card">
+      <div className="grow">
+        <b>全螢幕模式</b>
+        <small className="muted">{fs.standalone ? '目前已用主畫面 App 模式開啟' : fs.supported ? '隱藏瀏覽器的分頁與網址列，按 Esc 可離開' : '此瀏覽器不支援，請改用「加入主畫面」'}</small>
+      </div>
+      <button className={`switch ${fs.on ? 'on' : ''}`} role="switch" aria-checked={fs.on} onClick={onFullscreen}>
+        {fs.on ? <Minimize size={16} strokeWidth={2.6} /> : <Maximize size={16} strokeWidth={2.6} />}
+        {fs.on ? '離開' : '開啟'}
+      </button>
+    </div>
     <div className="card font-card">
       <h3 className="card-title"><Type size="1em" className="inline-ico" /> 字體大小</h3>
       <div className="font-sizes">

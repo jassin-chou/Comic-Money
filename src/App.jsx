@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './lib/useStore.js';
 import { applyTheme, applyFont, sha256, todayKey, money, sumBy } from './lib/utils.js';
-import { House, CalendarDays, ChartPie, Search as SearchIcon, Settings as SettingsIcon, Plus, Tags, Repeat, Target, Palette, Users, FileDown, Lock, Delete, Smile, Coins, PiggyBank, Wallet, ChevronRight } from 'lucide-react';
+import { House, CalendarDays, ChartPie, Search as SearchIcon, Settings as SettingsIcon, Plus, Tags, Repeat, Target, Palette, Users, FileDown, Lock, Delete, Smile, Coins, PiggyBank, Wallet, ChevronRight, Maximize, Minimize, Smartphone } from 'lucide-react';
 import { useMedia } from './lib/useMedia.js';
+import { useFullscreen } from './lib/useFullscreen.js';
 import Home from './views/Home.jsx';
 import Reports from './views/Reports.jsx';
 import Search from './views/Search.jsx';
@@ -27,6 +28,9 @@ export default function App() {
   const [font, setFontState] = useState(() => ({ family: localStorage.getItem('cm-font') || 'noto', size: localStorage.getItem('cm-font-size') || 'm' }));
   const hiddenAt = useRef(0);
   const isDesktop = useMedia();
+  const fs = useFullscreen();
+  const [fsHelp, setFsHelp] = useState(false);
+  const toggleFullscreen = () => (fs.supported ? fs.toggle() : setFsHelp(true));
 
   const toast = (m) => { setToastMsg(m); clearTimeout(toast.t); toast.t = setTimeout(() => setToastMsg(''), 2200); };
 
@@ -135,6 +139,9 @@ export default function App() {
           <div><span className="hl exp">支出</span><b>{money(sumBy(monthList, 'expense'))}</b></div>
           <div><span className="hl inc">收入</span><b>{money(sumBy(monthList, 'income'))}</b></div>
         </div>
+        <button className={`side-item side-fs ${fs.on ? 'on' : ''}`} onClick={toggleFullscreen}>
+          <Ico as={fs.on ? Minimize : Maximize} />{fs.on ? '離開全螢幕' : '全螢幕'}
+        </button>
         <button className="side-user" onClick={() => go('settings', 'ledger')}>
           {s.user.photo ? <img src={s.user.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar-sm"><Smile size={20} /></span>}
           <span className="grow"><b>{s.ledger.name}</b><small>{s.user.name}</small></span>
@@ -150,7 +157,7 @@ export default function App() {
         )}
         {view === 'reports' && <Reports key={reportType} s={s} initialType={reportType} onEdit={openEdit} onCategory={openCategory} isDesktop={isDesktop} />}
         {view === 'search' && <Search s={s} onEdit={openEdit} />}
-        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} isDesktop={isDesktop} />}
+        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} isDesktop={isDesktop} fs={fs} onFullscreen={toggleFullscreen} />}
       </main>
 
       <nav className="bottom-nav">
@@ -178,6 +185,7 @@ export default function App() {
               [Palette, '主題配色', () => go('settings', 'theme')],
               [Users, '帳本與共享', () => go('settings', 'ledger')],
               [FileDown, '匯出 / 匯入', () => go('settings', 'data')],
+              [fs.on ? Minimize : Maximize, fs.on ? '離開全螢幕' : '全螢幕', () => { setDrawer(false); toggleFullscreen(); }],
             ].map(([i, l, f]) => (
               <button key={l} className="menu-item" onClick={f}><span className="menu-ic"><Ico as={i} size={18} /></span><span>{l}</span></button>
             ))}
@@ -203,6 +211,21 @@ export default function App() {
           onDelete={async (id) => { if (await deleteRecord({ id })) setForm(null); }}
           onClose={() => setForm(null)}
           onManage={() => { setForm(null); go('settings', 'categories'); }} />
+      )}
+      {fsHelp && (
+        <div className="sheet-backdrop" onClick={() => setFsHelp(false)}>
+          <div className="sheet fs-help" onClick={(e) => e.stopPropagation()}>
+            <div className="lock-icon"><Smartphone size={34} strokeWidth={2.4} /></div>
+            <h3>用「加入主畫面」來全螢幕</h3>
+            <p>這個瀏覽器（例如 iPhone 的 Safari）不支援網頁自己切換全螢幕。</p>
+            <ol>
+              <li>點 Safari 下方的「分享」按鈕</li>
+              <li>選「加入主畫面」→ 新增</li>
+              <li>之後從主畫面的漫畫記帳圖示打開，就沒有網址列，跟 App 一樣</li>
+            </ol>
+            <button className="big-btn" onClick={() => setFsHelp(false)}>知道了</button>
+          </div>
+        </div>
       )}
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </div>
