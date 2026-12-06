@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Donut from '../components/Donut.jsx';
-import RecordList from '../components/RecordList.jsx';
 import { byCategory } from './Home.jsx';
 import { CatGlyph } from '../lib/icons.jsx';
 import { addDays, daysInMonth, fmt, money, pad, parseKey, sumBy, toKey, todayKey, signed } from '../lib/utils.js';
@@ -17,11 +16,10 @@ function rangeOf(preset, custom) {
   }
 }
 
-export default function Reports({ s, initialType = 'expense', onEdit }) {
+export default function Reports({ s, initialType = 'expense', onEdit, onCategory }) {
   const [preset, setPreset] = useState('month');
   const [custom, setCustom] = useState([addDays(todayKey(), -29), todayKey()]);
   const [type, setType] = useState(initialType);
-  const [openCat, setOpenCat] = useState(null);
   const [from, to] = rangeOf(preset, custom);
 
   const list = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to), [s.records, from, to]);
@@ -76,8 +74,8 @@ export default function Reports({ s, initialType = 'expense', onEdit }) {
       <div className="report-layout">
       <div className="card report-card">
         <div className="seg wide">
-          <button className={type === 'expense' ? 'on exp' : ''} onClick={() => { setType('expense'); setOpenCat(null); }}>支出分類</button>
-          <button className={type === 'income' ? 'on inc' : ''} onClick={() => { setType('income'); setOpenCat(null); }}>收入分類</button>
+          <button className={type === 'expense' ? 'on exp' : ''} onClick={() => setType('expense')}>支出分類</button>
+          <button className={type === 'income' ? 'on inc' : ''} onClick={() => setType('income')}>收入分類</button>
         </div>
         <div className="report-donut">
           <Donut size={220} data={cats} thickness={0.3}>
@@ -89,7 +87,7 @@ export default function Reports({ s, initialType = 'expense', onEdit }) {
         <div className="rank">
           {cats.map((c) => (
             <div key={c.id}>
-              <button className="rank-row" onClick={() => setOpenCat(openCat === c.id ? null : c.id)}>
+              <button className="rank-row" onClick={() => onCategory({ categoryId: c.id, type, from, to, label: presets.find((x) => x[0] === preset)[1] === '自訂' ? `${from.replace(/-/g, '/')}～${to.replace(/-/g, '/')}` : presets.find((x) => x[0] === preset)[1] })}>
                 <span className="cat-icon" style={{ background: c.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
                 <span className="rank-main">
                   <span className="rank-top"><span>{c.cat?.name || '已刪除分類'}</span><span>{((c.value / total) * 100).toFixed(1)}%</span></span>
@@ -97,9 +95,6 @@ export default function Reports({ s, initialType = 'expense', onEdit }) {
                 </span>
                 <b>{money(c.value)}</b>
               </button>
-              {openCat === c.id && (
-                <RecordList records={list.filter((r) => r.categoryId === c.id && r.type === type)} catMap={s.catMap} onEdit={onEdit} members={s.ledger?.memberNames} />
-              )}
             </div>
           ))}
         </div>

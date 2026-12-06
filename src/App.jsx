@@ -8,6 +8,7 @@ import Reports from './views/Reports.jsx';
 import Search from './views/Search.jsx';
 import Settings from './views/Settings.jsx';
 import RecordForm from './components/RecordForm.jsx';
+import { CategoryDetail, RecordDetail } from './components/DetailModals.jsx';
 
 export default function App() {
   const s = useStore();
@@ -18,6 +19,7 @@ export default function App() {
   const now = new Date();
   const [period, setPeriod] = useState({ mode: 'month', y: now.getFullYear(), m: now.getMonth() + 1 });
   const [form, setForm] = useState(null);
+  const [modals, setModals] = useState([]); // 彈跳視窗堆疊：分類明細 / 紀錄明細
   const [drawer, setDrawer] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const [locked, setLocked] = useState(() => Boolean(localStorage.getItem('cm-pin')));
@@ -62,6 +64,13 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', h);
   }, []);
 
+  // Esc 關閉最上層彈跳視窗（記帳面板自己處理 Esc）
+  useEffect(() => {
+    const h = (e) => { if (e.key === 'Escape' && !form && modals.length) setModals((m) => m.slice(0, -1)); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [form, modals.length]);
+
   // 記帳提醒（網頁開著時）
   useEffect(() => {
     const id = setInterval(() => {
@@ -86,7 +95,16 @@ export default function App() {
   if (locked) return <LockScreen onUnlock={() => setLocked(false)} onForgot={s.mode === 'cloud' ? async () => { localStorage.removeItem('cm-pin'); await s.signOut(); setLocked(false); } : null} />;
   if (!s.currentId || !s.ledger) return <Splash text="準備帳本中…" />;
 
-  const openEdit = (r) => setForm(r);
+  const openEdit = (r) => setModals((m) => [...m, { kind: 'record', record: r }]);
+  const openCategory = (c) => setModals((m) => [...m, { kind: 'category', ...c }]);
+  const popModal = () => setModals((m) => m.slice(0, -1));
+  const deleteRecord = async (r) => {
+    if (!confirm('刪除這筆紀錄？')) return false;
+    await s.deleteRecord(r.id);
+    setModals((m) => m.filter((x) => !(x.kind === 'record' && x.record.id === r.id)));
+    toast('已刪除');
+    return true;
+  };
   const go = (v, sec = null) => { setView(v); setSection(sec); setDrawer(false); window.scrollTo(0, 0); };
 
   const monthKey = todayKey().slice(0, 7);
@@ -127,10 +145,10 @@ export default function App() {
       <main className="phone">
         {s.mode === 'local' && view === 'home' && <div className="local-banner">本機試用模式 · 資料僅存在此瀏覽器</div>}
         {view === 'home' && (
-          <Home s={s} period={period} setPeriod={setPeriod} onEdit={openEdit} onMenu={() => setDrawer(true)} isDesktop={isDesktop}
+          <Home s={s} period={period} setPeriod={setPeriod} onEdit={openEdit} onCategory={openCategory} onMenu={() => setDrawer(true)} isDesktop={isDesktop}
             onReport={(t) => { setReportType(t); go('reports'); }} homeMode={homeMode} setHomeMode={setHomeMode} />
         )}
-        {view === 'reports' && <Reports key={reportType} s={s} initialType={reportType} onEdit={openEdit} isDesktop={isDesktop} />}
+        {view === 'reports' && <Reports key={reportType} s={s} initialType={reportType} onEdit={openEdit} onCategory={openCategory} isDesktop={isDesktop} />}
         {view === 'search' && <Search s={s} onEdit={openEdit} />}
         {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} isDesktop={isDesktop} />}
       </main>
@@ -167,10 +185,22 @@ export default function App() {
         </div>
       )}
 
+      {modals.map((m, i) => (m.kind === 'category' ? (
+        <CategoryDetail key={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} />
+      ) : (
+        <RecordDetail key={i} s={s} record={m.record} onClose={popModal}
+          onEdit={(r) => setForm(r)} onDelete={deleteRecord}
+          onDuplicate={(r) => setForm({ type: r.type, categoryId: r.categoryId, amount: r.amount, note: r.note, date: todayKey() })}
+          onOpenCategory={(r) => {
+            const ym = r.date.slice(0, 7), [y, mo] = ym.split('-').map(Number);
+            openCategory({ categoryId: r.categoryId, type: r.type, from: `${ym}-01`, to: `${ym}-${new Date(y, mo, 0).getDate()}`, label: `${y}年${mo}月` });
+          }} />
+      )))}
+
       {form && (
         <RecordForm initial={form} categories={s.categories} records={s.records}
           onSave={async (r) => { await s.saveRecord(r); toast(r.id ? '已更新' : '記好了！'); }}
-          onDelete={async (id) => { if (confirm('刪除這筆紀錄？')) { await s.deleteRecord(id); setForm(null); toast('已刪除'); } }}
+          onDelete={async (id) => { if (await deleteRecord({ id })) setForm(null); }}
           onClose={() => setForm(null)}
           onManage={() => { setForm(null); go('settings', 'categories'); }} />
       )}

@@ -11,6 +11,13 @@ export function periodRecords(records, p) {
   return records.filter((r) => r.date?.startsWith(prefix));
 }
 
+export function periodRange(p) {
+  const mm = String(p.m).padStart(2, '0');
+  return p.mode === 'year'
+    ? { from: `${p.y}-01-01`, to: `${p.y}-12-31`, label: `${p.y}年` }
+    : { from: `${p.y}-${mm}-01`, to: `${p.y}-${mm}-${new Date(p.y, p.m, 0).getDate()}`, label: `${p.y}年${p.m}月` };
+}
+
 export function byCategory(list, type, catMap) {
   const m = new Map();
   list.filter((r) => r.type === type).forEach((r) => m.set(r.categoryId, (m.get(r.categoryId) || 0) + Number(r.amount)));
@@ -19,7 +26,7 @@ export function byCategory(list, type, catMap) {
     .sort((a, b) => b.value - a.value);
 }
 
-export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, homeMode, setHomeMode, isDesktop }) {
+export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu, onReport, homeMode, setHomeMode, isDesktop }) {
   const [hide, setHide] = useState(() => localStorage.getItem('cm-hide') === '1');
   const [showTotal, setShowTotal] = useState(() => localStorage.getItem('cm-total') !== '0');
   const list = useMemo(() => periodRecords(s.records, period), [s.records, period]);
@@ -100,14 +107,14 @@ export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, h
           </div>
           {expCats.length === 0 && <p className="muted">還沒有支出紀錄</p>}
           {expCats.slice(0, 6).map((c) => (
-            <div className="rank-row" key={c.id}>
+            <button className="rank-row" key={c.id} onClick={() => onCategory({ categoryId: c.id, type: 'expense', ...periodRange(period) })}>
               <span className="cat-icon sm" style={{ background: c.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
               <span className="rank-main">
                 <span className="rank-top"><span>{c.cat?.name || '已刪除分類'}</span><span>{((c.value / exp) * 100).toFixed(0)}%</span></span>
                 <span className="bar"><i style={{ width: `${(c.value / expCats[0].value) * 100}%`, background: c.color }} /></span>
               </span>
               <b>{money(c.value)}</b>
-            </div>
+            </button>
           ))}
           <div className="mini-stats">
             <div><small>筆數</small><b>{list.length}</b></div>
