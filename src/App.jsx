@@ -1,0 +1,187 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from './lib/useStore.js';
+import { applyTheme, sha256, todayKey } from './lib/utils.js';
+import Home from './views/Home.jsx';
+import Reports from './views/Reports.jsx';
+import Search from './views/Search.jsx';
+import Settings from './views/Settings.jsx';
+import RecordForm from './components/RecordForm.jsx';
+
+export default function App() {
+  const s = useStore();
+  const [view, setView] = useState('home');
+  const [section, setSection] = useState(null);
+  const [homeMode, setHomeMode] = useState('list');
+  const [reportType, setReportType] = useState('expense');
+  const now = new Date();
+  const [period, setPeriod] = useState({ mode: 'month', y: now.getFullYear(), m: now.getMonth() + 1 });
+  const [form, setForm] = useState(null);
+  const [drawer, setDrawer] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
+  const [locked, setLocked] = useState(() => Boolean(localStorage.getItem('cm-pin')));
+  const [theme, setThemeState] = useState(() => localStorage.getItem('cm-theme') || 'candy');
+  const hiddenAt = useRef(0);
+
+  const toast = (m) => { setToastMsg(m); clearTimeout(toast.t); toast.t = setTimeout(() => setToastMsg(''), 2200); };
+
+  // 主題（本機快取 + 雲端同步）
+  useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => {
+    const t = s.userDoc?.theme;
+    if (t && t !== theme) { setThemeState(t); localStorage.setItem('cm-theme', t); }
+  }, [s.userDoc?.theme]); // eslint-disable-line
+  const setTheme = (t) => { setThemeState(t); localStorage.setItem('cm-theme', t); s.user && s.setPref({ theme: t }); };
+
+  // 離開超過 3 分鐘自動上鎖
+  useEffect(() => {
+    const h = () => {
+      if (document.hidden) hiddenAt.current = Date.now();
+      else if (localStorage.getItem('cm-pin') && hiddenAt.current && Date.now() - hiddenAt.current > 180000) setLocked(true);
+    };
+    document.addEventListener('visibilitychange', h);
+    return () => document.removeEventListener('visibilitychange', h);
+  }, []);
+
+  // 記帳提醒（網頁開著時）
+  useEffect(() => {
+    const id = setInterval(() => {
+      const t = localStorage.getItem('cm-remind');
+      if (!t || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const d = new Date();
+      const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const key = 'cm-reminded-' + todayKey();
+      if (hm >= t && !localStorage.getItem(key)) {
+        localStorage.setItem(key, '1');
+        if (!s.records.some((r) => r.date === todayKey())) new Notification('該記帳囉！✍️', { body: '今天還沒有記帳，花 5 秒記一下吧～', icon: './icon.svg' });
+      }
+    }, 30000);
+    return () => clearInterval(id);
+  }, [s.records]);
+
+  useEffect(() => { if (s.error) { toast('⚠️ ' + s.error); s.setError(''); } }, [s.error]); // eslint-disable-line
+
+  // ---------- 畫面 ----------
+  if (s.user === undefined) return <Splash />;
+  if (s.user === null) return <Login onLogin={() => s.signIn().catch((e) => toast(e.message))} toastMsg={toastMsg} />;
+  if (locked) return <LockScreen onUnlock={() => setLocked(false)} onForgot={s.mode === 'cloud' ? async () => { localStorage.removeItem('cm-pin'); await s.signOut(); setLocked(false); } : null} />;
+  if (!s.currentId || !s.ledger) return <Splash text="準備帳本中…" />;
+
+  const openEdit = (r) => setForm(r);
+  const go = (v, sec = null) => { setView(v); setSection(sec); setDrawer(false); window.scrollTo(0, 0); };
+
+  return (
+    <div className="app">
+      <main className="phone">
+        {s.mode === 'local' && view === 'home' && <div className="local-banner">本機試用模式 · 資料僅存在此瀏覽器</div>}
+        {view === 'home' && (
+          <Home s={s} period={period} setPeriod={setPeriod} onEdit={openEdit} onMenu={() => setDrawer(true)}
+            onReport={(t) => { setReportType(t); go('reports'); }} homeMode={homeMode} setHomeMode={setHomeMode} />
+        )}
+        {view === 'reports' && <Reports key={reportType} s={s} initialType={reportType} onEdit={openEdit} />}
+        {view === 'search' && <Search s={s} onEdit={openEdit} />}
+        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} toast={toast} />}
+      </main>
+
+      <nav className="bottom-nav">
+        <NavBtn on={view === 'home'} onClick={() => go('home')} icon="🏠" label="明細" />
+        <NavBtn on={view === 'reports'} onClick={() => go('reports')} icon="📊" label="報表" />
+        <button className="fab" onClick={() => setForm({ type: 'expense', date: defaultDate(period) })} aria-label="記一筆">＋</button>
+        <NavBtn on={view === 'search'} onClick={() => go('search')} icon="🔍" label="搜尋" />
+        <NavBtn on={view === 'settings'} onClick={() => go('settings')} icon="⚙️" label="設定" />
+      </nav>
+
+      {drawer && (
+        <div className="sheet-backdrop left" onClick={() => setDrawer(false)}>
+          <aside className="drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-head">
+              <span className="logo">💰</span>
+              <div><b>{s.ledger.name}</b><br /><small>{s.user.name}</small></div>
+            </div>
+            {[
+              ['📅', '日曆檢視', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
+              ['📊', '帳務報表', () => go('reports')],
+              ['🔍', '搜尋', () => go('search')],
+              ['🏷️', '分類管理', () => go('settings', 'categories')],
+              ['🔁', '固定收支', () => go('settings', 'recurring')],
+              ['🎯', '每月預算', () => go('settings', 'budget')],
+              ['🎨', '主題配色', () => go('settings', 'theme')],
+              ['👫', '帳本與共享', () => go('settings', 'ledger')],
+              ['📤', '匯出 / 匯入', () => go('settings', 'data')],
+            ].map(([i, l, f]) => (
+              <button key={l} className="menu-item" onClick={f}><span className="menu-ic">{i}</span><span>{l}</span></button>
+            ))}
+          </aside>
+        </div>
+      )}
+
+      {form && (
+        <RecordForm initial={form} categories={s.categories} records={s.records}
+          onSave={async (r) => { await s.saveRecord(r); toast(r.id ? '已更新 ✏️' : '記好了！✨'); }}
+          onDelete={async (id) => { if (confirm('刪除這筆紀錄？')) { await s.deleteRecord(id); setForm(null); toast('已刪除'); } }}
+          onClose={() => setForm(null)}
+          onManage={() => { setForm(null); go('settings', 'categories'); }} />
+      )}
+      {toastMsg && <div className="toast">{toastMsg}</div>}
+    </div>
+  );
+}
+
+function defaultDate(p) {
+  const t = todayKey();
+  if (p.mode === 'month' && !t.startsWith(`${p.y}-${String(p.m).padStart(2, '0')}`)) return `${p.y}-${String(p.m).padStart(2, '0')}-01`;
+  return t;
+}
+
+const NavBtn = ({ on, onClick, icon, label }) => (
+  <button className={`nav-btn ${on ? 'on' : ''}`} onClick={onClick}><span>{icon}</span><small>{label}</small></button>
+);
+
+function Splash({ text = '載入中…' }) {
+  return <div className="splash"><div className="splash-coin">💰</div><p>{text}</p></div>;
+}
+
+function Login({ onLogin, toastMsg }) {
+  return (
+    <div className="login">
+      <div className="login-badge">簡單記帳</div>
+      <h1 className="comic-title">繽紛色彩<br />輕鬆記帳</h1>
+      <div className="login-donuts"><span>🍩</span><span>💰</span><span>🐷</span></div>
+      <button className="big-btn google" onClick={onLogin}>
+        <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
+        使用 Google 登入
+      </button>
+      <p className="muted">登入後資料會自動同步到雲端，換裝置也不怕遺失</p>
+      {toastMsg && <div className="toast">{toastMsg}</div>}
+    </div>
+  );
+}
+
+function LockScreen({ onUnlock, onForgot }) {
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    if (pin.length !== 4) return;
+    sha256('cm:' + pin).then((h) => {
+      if (h === localStorage.getItem('cm-pin')) onUnlock();
+      else { setErr(true); setTimeout(() => { setErr(false); setPin(''); }, 500); }
+    });
+  }, [pin]); // eslint-disable-line
+  useEffect(() => {
+    const h = (e) => { if (/^\d$/.test(e.key)) setPin((p) => (p.length < 4 ? p + e.key : p)); if (e.key === 'Backspace') setPin((p) => p.slice(0, -1)); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
+  return (
+    <div className="lock">
+      <div className="lock-icon">🔒</div>
+      <p>請輸入密碼</p>
+      <div className={`dots ${err ? 'shake' : ''}`}>{[0, 1, 2, 3].map((i) => <i key={i} className={i < pin.length ? 'on' : ''} />)}</div>
+      <div className="lock-pad">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) => (
+          k ? <button key={i} onClick={() => setPin((p) => (k === '⌫' ? p.slice(0, -1) : p.length < 4 ? p + k : p))}>{k}</button> : <span key={i} />
+        ))}
+      </div>
+      {onForgot && <button className="link" onClick={() => confirm('忘記密碼：會登出並清除此裝置的密碼鎖，重新登入即可。繼續？') && onForgot()}>忘記密碼？</button>}
+    </div>
+  );
+}

@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    // 使用者偏好（主題、目前帳本）
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /ledgers/{lid} {
+      function isMember() { return signedIn() && request.auth.uid in resource.data.members; }
+
+      allow read: if isMember();
+      // 只能建立「自己是唯一成員」的帳本
+      allow create: if signedIn()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.members == [request.auth.uid];
+      // 成員可以修改帳本（但不能改擁有者）
+      // 非成員只能「把自己加進 members」＝ 用帳本代碼加入共享帳本
+      allow update: if (isMember() && request.resource.data.owner == resource.data.owner)
+        || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberNames'])
+            && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+            && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([request.auth.uid]));
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      // 紀錄 / 分類 / 固定收支：只有帳本成員可讀寫
+      match /{sub}/{docId} {
+        allow read, write: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/ledgers/$(lid)).data.members;
+      }
+    }
+  }
+}

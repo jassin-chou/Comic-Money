@@ -1,0 +1,360 @@
+import { useState } from 'react';
+import { THEMES, EMOJIS, SWATCHES, money, sha256, toCSV, parseCSV, todayKey, fmt } from '../lib/utils.js';
+
+const SECTIONS = [
+  ['theme', '🎨', '主題配色'],
+  ['categories', '🏷️', '分類管理'],
+  ['recurring', '🔁', '固定收支'],
+  ['budget', '🎯', '每月預算'],
+  ['ledger', '👫', '帳本與共享'],
+  ['lock', '🔒', '密碼鎖'],
+  ['reminder', '⏰', '記帳提醒'],
+  ['data', '📤', '匯出 / 匯入'],
+  ['account', '👤', '帳號'],
+];
+
+export default function Settings({ s, section, setSection, theme, setTheme, toast }) {
+  if (!section) {
+    return (
+      <div className="page">
+        <h1 className="page-title">設定</h1>
+        <div className="card menu-list">
+          {SECTIONS.map(([k, i, l]) => (
+            <button key={k} className="menu-item" onClick={() => setSection(k)}>
+              <span className="menu-ic">{i}</span><span>{l}</span><span className="chev">›</span>
+            </button>
+          ))}
+        </div>
+        <p className="foot-hint">{s.mode === 'local' ? '⚠️ 本機試用模式：資料只存在這個瀏覽器' : '☁️ 已連線 Firebase，資料自動雲端同步'}</p>
+      </div>
+    );
+  }
+  const title = SECTIONS.find((x) => x[0] === section)?.[2];
+  const Comp = { theme: ThemePanel, categories: CategoryPanel, recurring: RecurringPanel, budget: BudgetPanel, ledger: LedgerPanel, lock: LockPanel, reminder: ReminderPanel, data: DataPanel, account: AccountPanel }[section];
+  return (
+    <div className="page">
+      <div className="page-head">
+        <button className="icon-btn" onClick={() => setSection(null)} aria-label="返回">‹</button>
+        <h1 className="page-title">{title}</h1>
+      </div>
+      <Comp s={s} theme={theme} setTheme={setTheme} toast={toast} />
+    </div>
+  );
+}
+
+// ---------------- 主題 ----------------
+function ThemePanel({ theme, setTheme }) {
+  return (
+    <div className="theme-grid">
+      {Object.entries(THEMES).map(([k, t]) => (
+        <button key={k} className={`theme-card ${theme === k ? 'on' : ''}`} onClick={() => setTheme(k)} style={{ background: t.bg }}>
+          <span className="theme-preview" style={{ background: t.paper }}>
+            <i style={{ background: t.exp }} /><i style={{ background: t.inc }} /><i style={{ background: t.accent }} />
+          </span>
+          <b style={{ color: k === 'night' ? '#fff' : '#1f1f1f' }}>{t.name}{theme === k ? ' ✓' : ''}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------- 分類 ----------------
+function CategoryPanel({ s, toast }) {
+  const [type, setType] = useState('expense');
+  const [edit, setEdit] = useState(null);
+  const list = s.categories.filter((c) => c.type === type);
+  const counts = {};
+  s.records.forEach((r) => (counts[r.categoryId] = (counts[r.categoryId] || 0) + 1));
+
+  const move = (i, d) => {
+    const arr = [...list];
+    const j = i + d;
+    if (j < 0 || j >= arr.length) return;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    const others = s.categories.filter((c) => c.type !== type);
+    s.reorderCategories(type === 'expense' ? [...arr, ...others] : [...others, ...arr]);
+  };
+  const del = async (c) => {
+    const n = counts[c.id] || 0;
+    if (!confirm(n ? `「${c.name}」有 ${n} 筆紀錄，刪除後這些紀錄會顯示為「未分類」。確定刪除？` : `刪除分類「${c.name}」？`)) return;
+    await s.deleteCategory(c.id);
+    toast('已刪除分類');
+  };
+
+  return (
+    <>
+      <div className="seg wide">
+        <button className={type === 'expense' ? 'on exp' : ''} onClick={() => setType('expense')}>支出</button>
+        <button className={type === 'income' ? 'on inc' : ''} onClick={() => setType('income')}>收入</button>
+      </div>
+      <div className="card list-card">
+        {list.map((c, i) => (
+          <div className="row" key={c.id}>
+            <span className="cat-icon" style={{ background: c.color }}>{c.icon}</span>
+            <span className="grow">{c.name} <small className="muted">{counts[c.id] || 0} 筆</small></span>
+            <button className="mini" onClick={() => move(i, -1)} disabled={i === 0}>▲</button>
+            <button className="mini" onClick={() => move(i, 1)} disabled={i === list.length - 1}>▼</button>
+            <button className="mini" onClick={() => setEdit(c)}>✎</button>
+            <button className="mini danger" onClick={() => del(c)}>✕</button>
+          </div>
+        ))}
+      </div>
+      <button className="big-btn" onClick={() => setEdit({ type, name: '', icon: '🔖', color: SWATCHES[list.length % SWATCHES.length], order: s.categories.length })}>＋ 新增{type === 'expense' ? '支出' : '收入'}分類</button>
+      {edit && <CategoryEditor c={edit} onClose={() => setEdit(null)} onSave={async (c) => { await s.saveCategory(c); setEdit(null); toast('已儲存分類'); }} />}
+    </>
+  );
+}
+
+function CategoryEditor({ c, onClose, onSave }) {
+  const [v, setV] = useState(c);
+  const [custom, setCustom] = useState('');
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-head">
+          <button className="icon-btn" onClick={onClose}>✕</button>
+          <b>{c.id ? '編輯分類' : '新增分類'}</b>
+          <button className="pill" disabled={!v.name.trim()} onClick={() => onSave({ ...v, name: v.name.trim() })}>儲存</button>
+        </div>
+        <div className="cat-preview">
+          <span className="cat-icon lg" style={{ background: v.color }}>{v.icon}</span>
+          <input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="分類名稱" maxLength={8} autoFocus />
+        </div>
+        <p className="label">顏色</p>
+        <div className="swatches">
+          {SWATCHES.map((col) => <button key={col} className={v.color === col ? 'on' : ''} style={{ background: col }} onClick={() => setV({ ...v, color: col })} />)}
+          <label className="swatch-custom" style={{ background: v.color }}>🎨<input type="color" value={v.color} onChange={(e) => setV({ ...v, color: e.target.value })} /></label>
+        </div>
+        <p className="label">圖示</p>
+        <div className="emoji-grid">
+          {EMOJIS.map((em) => <button key={em} className={v.icon === em ? 'on' : ''} onClick={() => setV({ ...v, icon: em })}>{em}</button>)}
+        </div>
+        <div className="row">
+          <input className="grow" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="或輸入任何 emoji / 文字" maxLength={4} />
+          <button className="pill" onClick={() => custom && setV({ ...v, icon: custom })}>使用</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- 固定收支 ----------------
+function RecurringPanel({ s, toast }) {
+  const [edit, setEdit] = useState(null);
+  const firstCat = (t) => s.categories.find((c) => c.type === t)?.id || '';
+  return (
+    <>
+      <p className="muted">每月到了指定日期，會自動幫你新增一筆紀錄（打開網頁時補上）。</p>
+      <div className="card list-card">
+        {s.recurring.length === 0 && <p className="muted center">還沒有固定收支，例如房租、薪水、訂閱費</p>}
+        {s.recurring.map((r) => {
+          const c = s.catMap[r.categoryId];
+          return (
+            <div className="row" key={r.id} style={{ opacity: r.active === false ? 0.5 : 1 }}>
+              <span className="cat-icon" style={{ background: c?.color }}>{c?.icon}</span>
+              <span className="grow">{r.note || c?.name}<br /><small className="muted">每月 {r.day} 號 · {r.startMonth} 起{r.active === false ? ' · 暫停' : ''}</small></span>
+              <b className={r.type === 'expense' ? 'neg' : 'pos'}>{r.type === 'expense' ? '-' : '+'}{money(r.amount)}</b>
+              <button className="mini" onClick={() => setEdit(r)}>✎</button>
+            </div>
+          );
+        })}
+      </div>
+      <button className="big-btn" onClick={() => setEdit({ type: 'expense', categoryId: firstCat('expense'), amount: '', note: '', day: new Date().getDate(), startMonth: todayKey().slice(0, 7), active: true })}>＋ 新增固定收支</button>
+      {edit && (
+        <div className="sheet-backdrop" onClick={() => setEdit(null)}>
+          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <button className="icon-btn" onClick={() => setEdit(null)}>✕</button>
+              <b>{edit.id ? '編輯固定收支' : '新增固定收支'}</b>
+              <button className="pill" disabled={!(Number(edit.amount) > 0) || !edit.categoryId} onClick={async () => { await s.saveRecurring(edit); setEdit(null); toast('已儲存，會自動產生紀錄'); }}>儲存</button>
+            </div>
+            <div className="seg wide">
+              <button className={edit.type === 'expense' ? 'on exp' : ''} onClick={() => setEdit({ ...edit, type: 'expense', categoryId: firstCat('expense') })}>支出</button>
+              <button className={edit.type === 'income' ? 'on inc' : ''} onClick={() => setEdit({ ...edit, type: 'income', categoryId: firstCat('income') })}>收入</button>
+            </div>
+            <div className="form">
+              <label>分類<select value={edit.categoryId} onChange={(e) => setEdit({ ...edit, categoryId: e.target.value })}>
+                {s.categories.filter((c) => c.type === edit.type).map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+              </select></label>
+              <label>金額<input type="number" inputMode="decimal" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} placeholder="0" /></label>
+              <label>備註<input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} placeholder="例如：房租、Netflix" /></label>
+              <label>每月幾號<input type="number" min="1" max="31" value={edit.day} onChange={(e) => setEdit({ ...edit, day: Math.min(31, Math.max(1, Number(e.target.value) || 1)) })} /></label>
+              <label>從哪個月開始<input type="month" value={edit.startMonth} onChange={(e) => setEdit({ ...edit, startMonth: e.target.value, lastGenerated: null })} /></label>
+              <label className="check"><input type="checkbox" checked={edit.active !== false} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> 啟用</label>
+            </div>
+            {edit.id && <button className="big-btn danger" onClick={async () => { if (confirm('刪除此固定收支？（已產生的紀錄會保留）')) { await s.deleteRecurring(edit.id); setEdit(null); } }}>刪除</button>}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------------- 預算 ----------------
+function BudgetPanel({ s, toast }) {
+  const [v, setV] = useState(s.ledger?.budget || '');
+  return (
+    <div className="card form">
+      <label>每月支出預算<input type="number" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} placeholder="0 = 不設定" /></label>
+      <p className="muted">設定後首頁會顯示預算進度條，年檢視會自動 ×12。</p>
+      <button className="big-btn" onClick={async () => { await s.updateLedger({ budget: Number(v) || 0 }); toast('預算已更新'); }}>儲存</button>
+    </div>
+  );
+}
+
+// ---------------- 帳本 / 共享 ----------------
+function LedgerPanel({ s, toast }) {
+  const [name, setName] = useState(s.ledger?.name || '');
+  const [newName, setNewName] = useState('');
+  const [joinId, setJoinId] = useState('');
+  const isOwner = s.ledger?.owner === s.user?.uid;
+  const members = s.ledger?.memberNames || {};
+  return (
+    <>
+      <div className="card form">
+        <label>目前帳本名稱<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <button className="pill" onClick={async () => { await s.updateLedger({ name }); toast('已改名'); }}>更新名稱</button>
+      </div>
+      <div className="card list-card">
+        <h3 className="card-title">切換帳本</h3>
+        {(s.ledgers || []).map((l) => (
+          <button key={l.id} className={`row ledger-row ${l.id === s.currentId ? 'on' : ''}`} onClick={() => s.switchLedger(l.id)}>
+            <span>📒</span><span className="grow">{l.name}<br /><small className="muted">{(l.members || []).length} 位成員</small></span>
+            {l.id === s.currentId && <b>使用中</b>}
+          </button>
+        ))}
+        <div className="row">
+          <input className="grow" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="新帳本名稱，例如：旅遊、家庭" />
+          <button className="pill" onClick={async () => { if (!newName.trim()) return; const id = await s.createLedger(newName.trim()); await s.switchLedger(id); setNewName(''); toast('已建立新帳本'); }}>建立</button>
+        </div>
+      </div>
+      <div className="card">
+        <h3 className="card-title">共享帳本</h3>
+        {s.mode === 'local' ? <p className="muted">共享需要設定 Firebase 並登入才能使用。</p> : (
+          <>
+            <p className="muted">把下面的帳本代碼傳給家人／伴侶，對方登入後在「加入帳本」貼上即可一起記帳。</p>
+            <div className="row">
+              <code className="grow code">{s.currentId}</code>
+              <button className="pill" onClick={() => { navigator.clipboard?.writeText(s.currentId); toast('已複製帳本代碼'); }}>複製</button>
+            </div>
+            <p className="label">成員</p>
+            <div className="members">{Object.entries(members).map(([id, n]) => <span key={id} className="chip">{id === s.ledger?.owner ? '👑' : '🙂'} {n}</span>)}</div>
+            <div className="row">
+              <input className="grow" value={joinId} onChange={(e) => setJoinId(e.target.value)} placeholder="貼上別人的帳本代碼" />
+              <button className="pill" onClick={async () => { try { await s.joinLedger(joinId); setJoinId(''); toast('已加入帳本'); } catch (e) { toast('加入失敗：' + e.message); } }}>加入帳本</button>
+            </div>
+          </>
+        )}
+      </div>
+      {(s.ledgers || []).length > 1 && (
+        isOwner ? (
+          <button className="big-btn danger" onClick={async () => {
+            const t = prompt(`會永久刪除這個帳本與裡面全部 ${s.records.length} 筆紀錄，無法復原。請輸入帳本名稱「${s.ledger.name}」確認：`);
+            if (t === s.ledger.name) { await s.deleteCurrentLedger(s.ledgers.find((l) => l.id !== s.currentId).id); toast('已刪除帳本'); }
+          }}>刪除此帳本</button>
+        ) : (
+          <button className="big-btn danger" onClick={async () => { if (confirm('離開這個共享帳本？')) { await s.leaveLedger(s.currentId); toast('已離開'); } }}>離開此帳本</button>
+        )
+      )}
+    </>
+  );
+}
+
+// ---------------- 密碼鎖 ----------------
+function LockPanel({ toast }) {
+  const [has, setHas] = useState(Boolean(localStorage.getItem('cm-pin')));
+  const [p1, setP1] = useState('');
+  const [p2, setP2] = useState('');
+  return (
+    <div className="card form">
+      <p className="muted">密碼鎖存在「這台裝置的瀏覽器」，每台裝置可各自設定。開啟網頁或離開超過 3 分鐘後回來都需要輸入密碼。</p>
+      {has ? (
+        <button className="big-btn danger" onClick={() => { localStorage.removeItem('cm-pin'); setHas(false); toast('已關閉密碼鎖'); }}>關閉密碼鎖</button>
+      ) : (
+        <>
+          <label>設定 4 位數密碼<input type="password" inputMode="numeric" maxLength={4} value={p1} onChange={(e) => setP1(e.target.value.replace(/\D/g, ''))} /></label>
+          <label>再輸入一次<input type="password" inputMode="numeric" maxLength={4} value={p2} onChange={(e) => setP2(e.target.value.replace(/\D/g, ''))} /></label>
+          <button className="big-btn" disabled={p1.length !== 4 || p1 !== p2} onClick={async () => { localStorage.setItem('cm-pin', await sha256('cm:' + p1)); setHas(true); setP1(''); setP2(''); toast('密碼鎖已開啟'); }}>開啟密碼鎖</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------------- 提醒 ----------------
+function ReminderPanel({ toast }) {
+  const [time, setTime] = useState(localStorage.getItem('cm-remind') || '');
+  const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+  return (
+    <div className="card form">
+      <p className="muted">網頁版限制：只有在網頁（或加到主畫面的 App）開著時才會提醒；到了設定時間如果今天還沒記帳，就會跳出通知。</p>
+      <label>提醒時間<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+      <p className="muted">通知權限：{perm === 'granted' ? '✅ 已允許' : perm === 'denied' ? '❌ 已封鎖（請到瀏覽器設定開啟）' : perm === 'unsupported' ? '此瀏覽器不支援' : '尚未允許'}</p>
+      <button className="big-btn" onClick={async () => {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission();
+        if (time) localStorage.setItem('cm-remind', time); else localStorage.removeItem('cm-remind');
+        toast(time ? `每天 ${time} 提醒你記帳` : '已關閉提醒');
+      }}>儲存</button>
+    </div>
+  );
+}
+
+// ---------------- 匯出匯入 ----------------
+function DataPanel({ s, toast }) {
+  const exportCSV = () => {
+    const rows = [['日期', '類型', '分類', '金額', '備註']];
+    [...s.records].sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((r) => rows.push([r.date, r.type === 'expense' ? '支出' : '收入', s.catMap[r.categoryId]?.name || '', r.amount, r.note || '']));
+    const blob = new Blob([toCSV(rows)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `記帳-${s.ledger?.name || 'ledger'}-${todayKey()}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const importCSV = async (file) => {
+    const rows = parseCSV(await file.text());
+    const body = rows[0]?.[0]?.includes('日期') ? rows.slice(1) : rows;
+    const parsed = body.map(([date, t, cat, amount, note]) => ({
+      date: (date || '').trim().replace(/\//g, '-').replace(/-(\d)(?=-|$)/g, '-0$1'),
+      type: /收|inc/i.test(t) ? 'income' : 'expense', categoryName: (cat || '其他').trim(), amount: Number(String(amount).replace(/[$,]/g, '')), note: (note || '').trim(),
+    })).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.amount > 0);
+    if (!parsed.length) return toast('沒有可匯入的資料，請確認格式');
+    if (!confirm(`即將匯入 ${parsed.length} 筆紀錄到「${s.ledger?.name}」，確定？`)) return;
+    const n = await s.importRecords(parsed);
+    toast(`已匯入 ${n} 筆`);
+  };
+  return (
+    <>
+      <div className="card form">
+        <p>目前帳本共 <b>{s.records.length}</b> 筆紀錄，支出合計 {money(s.records.filter((r) => r.type === 'expense').reduce((a, r) => a + r.amount, 0))}</p>
+        <button className="big-btn" onClick={exportCSV}>📤 匯出 CSV（可用 Excel 開啟）</button>
+      </div>
+      <div className="card form">
+        <p className="muted">匯入格式：日期, 類型(支出/收入), 分類, 金額, 備註。找不到的分類會自動建立。</p>
+        <label className="big-btn file">📥 選擇 CSV 匯入<input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files[0] && importCSV(e.target.files[0]).finally(() => (e.target.value = ''))} /></label>
+      </div>
+    </>
+  );
+}
+
+// ---------------- 帳號 ----------------
+function AccountPanel({ s }) {
+  if (s.mode === 'local') {
+    return (
+      <div className="card form">
+        <p>目前是 <b>本機試用模式</b>，資料存在這個瀏覽器的 localStorage。</p>
+        <p className="muted">在 .env 填入 Firebase 設定並重新部署後，就會改用 Google 登入 + Firestore 雲端同步。本機資料可以先用「匯出 CSV」備份，之後再匯入雲端帳本。</p>
+      </div>
+    );
+  }
+  return (
+    <div className="card form">
+      <div className="row">
+        {s.user.photo ? <img className="avatar" src={s.user.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">🙂</span>}
+        <span className="grow"><b>{s.user.name}</b><br /><small className="muted">{s.user.email}</small></span>
+      </div>
+      <p className="muted">共 {fmt(s.records.length)} 筆紀錄已同步到雲端。</p>
+      <button className="big-btn danger" onClick={() => confirm('確定登出？') && s.signOut()}>登出</button>
+    </div>
+  );
+}
