@@ -68,6 +68,13 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', h);
   }, []);
 
+  // 有彈跳視窗時鎖住背景頁面，避免滾輪捲到後面
+  const overlayOpen = Boolean(form || modals.length || drawer || fsHelp);
+  useEffect(() => {
+    document.documentElement.classList.toggle('no-scroll', overlayOpen);
+    return () => document.documentElement.classList.remove('no-scroll');
+  }, [overlayOpen]);
+
   // Esc 關閉最上層彈跳視窗（記帳面板自己處理 Esc）
   useEffect(() => {
     const h = (e) => { if (e.key === 'Escape' && !form && modals.length) setModals((m) => m.slice(0, -1)); };

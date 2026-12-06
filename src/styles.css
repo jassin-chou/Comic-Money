@@ -9,13 +9,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; overflow-x: hidden; }
-body {
-  background-color: var(--bg);
-  background-image: radial-gradient(var(--bg2) 22%, transparent 24%);
-  background-size: 14px 14px;
-  font-weight: 500;
-  overscroll-behavior-y: none;
+html { overscroll-behavior-y: none; scrollbar-gutter: stable; }
+html, body { margin: 0; min-height: 100%; }
+body { overflow-x: clip; }
+html.no-scroll { overflow: hidden; }
+body { background-color: var(--bg); font-weight: 500; }
+/* 網點背景固定在畫面上，捲動時不需要重畫 */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(var(--bg2) 22%, transparent 24%); background-size: 14px 14px;
 }
 button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; padding: 0; }
 button:disabled { opacity: .45; cursor: not-allowed; }
@@ -69,7 +71,6 @@ input, select { font: inherit; color: var(--ink); }
 .donut.side { margin: 0 -20px; z-index: 0; cursor: pointer; transition: transform .15s; }
 .donut.side:active { transform: scale(.95); }
 .donut.main { z-index: 1; }
-.donut.main svg { filter: drop-shadow(0 0 0 var(--paper)); }
 .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 .donut-center > * { pointer-events: auto; }
 .donut-center small { font-size: 0.75rem; font-weight: 700; }
@@ -135,7 +136,7 @@ input, select { font: inherit; color: var(--ink); }
 }
 .sheet-backdrop.left { justify-content: flex-start; align-items: stretch; }
 .sheet {
-  width: 100%; max-width: 480px; max-height: 94vh; overflow-y: auto; background: var(--paper);
+  width: 100%; max-width: 480px; max-height: 94vh; overflow-y: auto; overscroll-behavior: contain; background: var(--paper);
   border: var(--bw) solid var(--line); border-bottom: none; border-radius: 22px 22px 0 0;
   padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); animation: up .2s ease-out;
 }
@@ -405,7 +406,7 @@ input, select { font: inherit; color: var(--ink); }
 
   /* 首頁兩欄 */
   .home-grid { display: grid; grid-template-columns: 430px minmax(0, 1fr); gap: 24px; padding: 0 28px; align-items: start; }
-  .home-left { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 16px; }
+  .home-left { display: flex; flex-direction: column; gap: 16px; }
   .summary { border: var(--bw) solid var(--line); border-radius: var(--r); padding: 14px 0 16px; background: var(--paper); }
   .summary .donut-row { margin-top: 56px; }
   .side-rank { display: block; margin: 0; }
@@ -440,7 +441,7 @@ input, select { font: inherit; color: var(--ink); }
   .stat-row .card b { font-size: 1.5rem; }
   .report-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .report-layout .card { margin: 0; }
-  .trend-card { position: sticky; top: 24px; }
+
   .trend { height: 260px; }
   .chips-row { flex-wrap: wrap; }
 
@@ -450,7 +451,7 @@ input, select { font: inherit; color: var(--ink); }
 
   /* 設定 */
   .settings-page { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 28px; align-items: start; }
-  .settings-menu { position: sticky; top: 24px; }
+
   .settings-menu .foot-hint { text-align: left; }
   .menu-item:hover { background: var(--soft); }
   .menu-item.on { background: var(--accent); }
@@ -603,3 +604,15 @@ button.rank-row { cursor: pointer; }
 .fs-help p { margin: 0; font-size: 0.875rem; opacity: .75; }
 .fs-help ol { text-align: left; font-weight: 700; line-height: 1.8; margin: 6px 0; padding-left: 1.4em; }
 .fs-help .big-btn { width: 100%; margin: 6px 0 0; }
+
+/* ---------- 捲動 ---------- */
+.icon-picker, .cat-grid, .import-cats { overscroll-behavior: contain; }
+.sheet-backdrop { overscroll-behavior: contain; touch-action: pan-y; }
+/* 只有在螢幕夠高、整欄放得下時才固定左欄，避免下半部被切掉 */
+@media (min-width: 1280px) and (min-height: 860px) {
+  .home-left { position: sticky; top: 96px; }
+  .trend-card { position: sticky; top: 24px; }
+}
+@media (min-width: 1024px) and (min-height: 760px) {
+  .settings-menu { position: sticky; top: 24px; }
+}
