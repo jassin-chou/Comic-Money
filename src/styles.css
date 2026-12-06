@@ -527,3 +527,16 @@ input, select { font: inherit; color: var(--ink); }
 .center-btn small { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .report-donut b { font-size: min(1.25rem, 22px); }
 @media (min-width: 1024px) { .topbar .period-nav span { font-size: 1.5rem; } }
+
+/* ---------- 匯入預覽 ---------- */
+.import-format { display: inline-block; background: var(--accent); border: 2px solid var(--line); border-radius: 999px; padding: 3px 12px; font-weight: 900; font-size: 0.8125rem; margin-bottom: 12px; }
+.import-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.import-stats div { border: var(--bw) solid var(--line); border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; }
+.import-stats .exp { background: var(--exp); } .import-stats .inc { background: var(--inc); }
+.import-stats small { font-size: 0.75rem; font-weight: 700; }
+.import-stats b { font-size: 1.5rem; font-weight: 900; }
+.import-skip { display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; font-weight: 700; background: var(--soft); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.import-cats { display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; margin-bottom: 6px; }
+.import-cat { display: inline-flex; align-items: center; gap: 6px; border: 2px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 4px; font-weight: 700; font-size: 0.875rem; }
+.import-cat small { font-size: 0.6875rem; font-weight: 900; }
+.import-sheet .big-btn { margin-top: 12px; }

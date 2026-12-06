@@ -172,23 +172,27 @@ export function useStore() {
       await backend.set(`users/${user.uid}`, { currentLedger: nextId });
       await backend.remove(`ledgers/${lid}`);
     },
-    importRecords: async (rows) => {
-      // rows: [{date,type,categoryName,amount,note}]
-      const catMap = new Map(categories.map((c) => [`${c.type}|${c.name}`, c.id]));
-      const newCats = [];
-      const items = rows.map((r) => {
-        const key = `${r.type}|${r.categoryName}`;
-        if (!catMap.has(key)) {
-          const id = backend.newId();
-          catMap.set(key, id);
-          newCats.push({ path: `${base}/categories/${id}`, data: { type: r.type, name: r.categoryName || '其他', icon: 'tag', color: '#C8C8C8', order: 100 + newCats.length } });
-        }
-        return { path: `${base}/records/${backend.newId()}`, data: {
-          type: r.type, amount: Number(r.amount), categoryId: catMap.get(key), note: r.note || '',
-          date: r.date, createdAt: Date.now(), createdBy: user.uid,
-        } };
+    importRecords: async (plan, onProgress) => {
+      // plan 來自 lib/importer.js 的 planImport()
+      const catId = new Map(categories.map((c) => [`${c.type}|${c.name}`, c.id]));
+      const catItems = plan.newCategories.map(({ count, ...c }) => {
+        const id = backend.newId();
+        catId.set(`${c.type}|${c.name}`, id);
+        return { path: `${base}/categories/${id}`, data: c };
       });
-      await backend.batchSet([...newCats, ...items]);
+      if (catItems.length) await backend.batchSet(catItems);
+      const now = Date.now();
+      const items = plan.toImport.map((r, i) => ({
+        path: `${base}/records/${backend.newId()}`,
+        data: {
+          type: r.type, amount: r.amount, categoryId: catId.get(`${r.type}|${r.categoryName}`), note: r.note || '',
+          date: r.date, createdAt: now - i, createdBy: user.uid, imported: plan.format,
+        },
+      }));
+      for (let i = 0; i < items.length; i += 400) {
+        await backend.batchSet(items.slice(i, i + 400));
+        onProgress?.(Math.min(i + 400, items.length), items.length);
+      }
       return items.length;
     },
     signIn: backend.signIn,

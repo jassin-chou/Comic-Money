@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { THEMES, SWATCHES, FONT_SIZES, FONT_FAMILIES, money, sha256, toCSV, parseCSV, todayKey, fmt } from '../lib/utils.js';
+import { THEMES, SWATCHES, FONT_SIZES, FONT_FAMILIES, money, sha256, toCSV, todayKey, fmt } from '../lib/utils.js';
 import { CatGlyph, ICON_GROUPS } from '../lib/icons.jsx';
+import { parseImport, planImport } from '../lib/importer.js';
 import {
   Palette, Tags, Repeat, Target, Users, Lock, BellRing, FileDown, CircleUser, ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
   Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus,
@@ -340,17 +341,22 @@ function DataPanel({ s, toast }) {
     a.click();
     URL.revokeObjectURL(a.href);
   };
-  const importCSV = async (file) => {
-    const rows = parseCSV(await file.text());
-    const body = rows[0]?.[0]?.includes('日期') ? rows.slice(1) : rows;
-    const parsed = body.map(([date, t, cat, amount, note]) => ({
-      date: (date || '').trim().replace(/\//g, '-').replace(/-(\d)(?=-|$)/g, '-0$1'),
-      type: /收|inc/i.test(t) ? 'income' : 'expense', categoryName: (cat || '其他').trim(), amount: Number(String(amount).replace(/[$,]/g, '')), note: (note || '').trim(),
-    })).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.amount > 0);
-    if (!parsed.length) return toast('沒有可匯入的資料，請確認格式');
-    if (!confirm(`即將匯入 ${parsed.length} 筆紀錄到「${s.ledger?.name}」，確定？`)) return;
-    const n = await s.importRecords(parsed);
-    toast(`已匯入 ${n} 筆`);
+  const [plan, setPlan] = useState(null);
+  const [progress, setProgress] = useState(null);
+  const pickFile = async (file) => {
+    const parsed = parseImport(await file.text());
+    if (!parsed.rows.length) return toast('沒有可匯入的資料，請確認格式');
+    setPlan(planImport(parsed, s.categories, s.records, s.catMap));
+  };
+  const doImport = async () => {
+    setProgress([0, plan.toImport.length]);
+    try {
+      const n = await s.importRecords(plan, (a, b) => setProgress([a, b]));
+      toast(`已匯入 ${n} 筆`);
+      setPlan(null);
+    } catch (e) {
+      toast('匯入失敗：' + e.message);
+    } finally { setProgress(null); }
   };
   return (
     <>
@@ -359,9 +365,54 @@ function DataPanel({ s, toast }) {
         <button className="big-btn" onClick={exportCSV}><Download size={20} strokeWidth={2.6} /> 匯出 CSV（可用 Excel 開啟）</button>
       </div>
       <div className="card form">
-        <p className="muted">匯入格式：日期, 類型(支出/收入), 分類, 金額, 備註。找不到的分類會自動建立。</p>
-        <label className="big-btn file"><Upload size={20} strokeWidth={2.6} /> 選擇 CSV 匯入<input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files[0] && importCSV(e.target.files[0]).finally(() => (e.target.value = ''))} /></label>
+        <p className="muted">支援兩種格式，會自動辨識：<br />・本 App 匯出的 CSV（日期, 類型, 分類, 金額, 備註）<br />・「簡單記帳 SMoney」匯出的 CSV（以次分類作為分類）<br />找不到的分類會自動建立並配好圖示；已經存在的相同紀錄會自動略過，重複匯入也不會變兩筆。</p>
+        <label className="big-btn file"><Upload size={20} strokeWidth={2.6} /> 選擇 CSV 匯入<input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files[0] && pickFile(e.target.files[0]).finally(() => (e.target.value = ''))} /></label>
       </div>
+      {plan && (
+        <div className="sheet-backdrop" onClick={() => !progress && setPlan(null)}>
+          <div className="sheet import-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-head">
+              <button className="icon-btn" disabled={!!progress} onClick={() => setPlan(null)} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
+              <b>匯入預覽</b>
+              <span style={{ width: 36 }} />
+            </div>
+            <div className="import-format">{plan.format === 'smoney' ? '偵測到：簡單記帳 SMoney 格式' : '偵測到：本 App 格式'}</div>
+            <div className="import-stats">
+              <div><small>將匯入</small><b>{plan.toImport.length}</b></div>
+              <div className="exp"><small>支出</small><b>{plan.expense}</b></div>
+              <div className="inc"><small>收入</small><b>{plan.income}</b></div>
+            </div>
+            {plan.from && <p className="muted center">{plan.from.replace(/-/g, '/')} ～ {plan.to.replace(/-/g, '/')}　匯入到「{s.ledger?.name}」</p>}
+            {(plan.duplicates > 0 || plan.invalid > 0) && (
+              <p className="import-skip">
+                {plan.duplicates > 0 && <span>略過 {plan.duplicates} 筆已存在的紀錄</span>}
+                {plan.invalid > 0 && <span>略過 {plan.invalid} 筆金額為 0 或日期無效</span>}
+              </p>
+            )}
+            {plan.newCategories.length > 0 && (
+              <>
+                <p className="label">會新增 {plan.newCategories.length} 個分類</p>
+                <div className="import-cats">
+                  {plan.newCategories.map((c) => (
+                    <span key={c.type + c.name} className="import-cat">
+                      <span className="cat-icon sm" style={{ background: c.color }}><CatGlyph icon={c.icon} /></span>
+                      {c.name}<small className={c.type === 'expense' ? 'neg' : 'pos'}>{c.type === 'expense' ? '支' : '收'} {c.count}</small>
+                    </span>
+                  ))}
+                </div>
+                <p className="muted">圖示與顏色之後可以在「分類管理」修改。</p>
+              </>
+            )}
+            {plan.toImport.length === 0 ? (
+              <button className="big-btn" onClick={() => setPlan(null)}>沒有新資料，關閉</button>
+            ) : (
+              <button className="big-btn" disabled={!!progress} onClick={doImport}>
+                {progress ? `匯入中… ${progress[0]} / ${progress[1]}` : `匯入 ${plan.toImport.length} 筆`}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }
