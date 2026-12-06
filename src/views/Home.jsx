@@ -3,6 +3,8 @@ import Donut from '../components/Donut.jsx';
 import RecordList from '../components/RecordList.jsx';
 import CalendarView from './CalendarView.jsx';
 import { fmt, money, sumBy, signed, todayKey } from '../lib/utils.js';
+import { CatGlyph } from '../lib/icons.jsx';
+import { ChevronLeft, ChevronRight, Menu, CalendarDays, Coins, ArrowLeftRight, Eye, EyeOff, Target, List } from 'lucide-react';
 
 export function periodRecords(records, p) {
   const prefix = p.mode === 'year' ? `${p.y}` : `${p.y}-${String(p.m).padStart(2, '0')}`;
@@ -44,16 +46,16 @@ export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, h
     <div className="home">
       <header className="topbar">
         <button className="icon-btn plain" onClick={onMenu} aria-label="選單">
-          <svg width="24" height="20" viewBox="0 0 24 20"><path d="M2 3h20M2 10h14M2 17h18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
+          <Menu size={26} strokeWidth={2.8} />
         </button>
         <div className="period-nav">
-          <button onClick={() => shift(-1)} aria-label="上一期">◀</button>
+          <button onClick={() => shift(-1)} aria-label="上一期"><ChevronLeft size={22} strokeWidth={3} /></button>
           <span>{period.y}年{period.mode === 'month' ? ` ${period.m}月` : ''}</span>
-          <button onClick={() => shift(1)} aria-label="下一期">▶</button>
+          <button onClick={() => shift(1)} aria-label="下一期"><ChevronRight size={22} strokeWidth={3} /></button>
         </div>
         <button className="pill" onClick={() => setPeriod({ ...period, mode: period.mode === 'month' ? 'year' : 'month' })}>{unit}</button>
         <button className={`icon-btn plain ${homeMode === 'calendar' ? 'active' : ''}`} onClick={() => setHomeMode(homeMode === 'calendar' ? 'list' : 'calendar')} aria-label="日曆">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" strokeLinecap="round" /><circle cx="8" cy="15" r="1" fill="currentColor" /><circle cx="12" cy="15" r="1" fill="currentColor" /><circle cx="16" cy="15" r="1" fill="currentColor" /></svg>
+          <CalendarDays size={24} strokeWidth={2.4} />
         </button>
       </header>
 
@@ -72,18 +74,18 @@ export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, h
           <Donut size={118} className="side" data={expCats.length ? expCats : []} onClick={() => onReport('expense')} />
           <Donut size={208} className="main" thickness={0.3} data={[{ value: exp, color: 'var(--exp)' }, { value: inc, color: 'var(--inc)' }]} offset={0}>
             <button className="center-btn" onClick={toggleTotal}>
-              <span className="coin">💰</span>
-              <small>{showTotal ? '總結餘' : `${unit}結餘`} ⇆</small>
+              <span className="coin"><Coins size={26} strokeWidth={2.4} /></span>
+              <small>{showTotal ? '總結餘' : `${unit}結餘`} <ArrowLeftRight size="0.95em" className="inline-ico" /></small>
               <b className={bal < 0 ? 'neg' : ''}>{hide ? '****' : signed(bal)}</b>
             </button>
-            <button className="eye" onClick={toggleHide} aria-label="隱藏金額">{hide ? '🙈' : '👁'}</button>
+            <button className="eye" onClick={toggleHide} aria-label="隱藏金額">{hide ? <EyeOff size={16} /> : <Eye size={16} />}</button>
           </Donut>
           <Donut size={118} className="side" data={incCats.length ? incCats : []} onClick={() => onReport('income')} />
         </div>
         {budget > 0 && (
           <div className="budget">
             <div className="budget-text">
-              <span>🎯 {unit}預算 {money(budget)}</span>
+              <span><Target size="1.05em" className="inline-ico" /> {unit}預算 {money(budget)}</span>
               <span className={exp > budget ? 'neg' : ''}>{exp > budget ? `超支 ${money(exp - budget)}` : `剩 ${money(budget - exp)}`}</span>
             </div>
             <div className="bar"><i style={{ width: `${Math.min(100, (exp / budget) * 100)}%`, background: exp > budget ? 'var(--expInk)' : exp / budget > 0.8 ? 'var(--accent)' : 'var(--inc)' }} /></div>
@@ -94,12 +96,12 @@ export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, h
         <section className="card side-rank">
           <div className="card-title-row">
             <h3 className="card-title">{unit}支出排行</h3>
-            <button className="link-btn" onClick={() => onReport('expense')}>看報表 ›</button>
+            <button className="link-btn" onClick={() => onReport('expense')}>看報表 <ChevronRight size="1em" className="inline-ico" /></button>
           </div>
           {expCats.length === 0 && <p className="muted">還沒有支出紀錄</p>}
           {expCats.slice(0, 6).map((c) => (
             <div className="rank-row" key={c.id}>
-              <span className="cat-icon sm" style={{ background: c.color }}>{c.cat?.icon || '❔'}</span>
+              <span className="cat-icon sm" style={{ background: c.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
               <span className="rank-main">
                 <span className="rank-top"><span>{c.cat?.name || '已刪除分類'}</span><span>{((c.value / exp) * 100).toFixed(0)}%</span></span>
                 <span className="bar"><i style={{ width: `${(c.value / expCats[0].value) * 100}%`, background: c.color }} /></span>
@@ -121,8 +123,8 @@ export default function Home({ s, period, setPeriod, onEdit, onMenu, onReport, h
         <div className="right-head">
           <h2>{homeMode === 'calendar' && period.mode === 'month' ? '日曆' : '收支明細'}</h2>
           <div className="seg small">
-            <button className={homeMode !== 'calendar' || period.mode !== 'month' ? 'on' : ''} onClick={() => setHomeMode('list')}>📋 列表</button>
-            <button className={homeMode === 'calendar' && period.mode === 'month' ? 'on' : ''} onClick={() => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); }}>📅 日曆</button>
+            <button className={homeMode !== 'calendar' || period.mode !== 'month' ? 'on' : ''} onClick={() => setHomeMode('list')}><List size="1em" className="inline-ico" /> 列表</button>
+            <button className={homeMode === 'calendar' && period.mode === 'month' ? 'on' : ''} onClick={() => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); }}><CalendarDays size="1em" className="inline-ico" /> 日曆</button>
           </div>
         </div>
       )}

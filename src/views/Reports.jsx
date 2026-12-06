@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Donut from '../components/Donut.jsx';
 import RecordList from '../components/RecordList.jsx';
 import { byCategory } from './Home.jsx';
+import { CatGlyph } from '../lib/icons.jsx';
 import { addDays, daysInMonth, fmt, money, pad, parseKey, sumBy, toKey, todayKey, signed } from '../lib/utils.js';
 
 function rangeOf(preset, custom) {
@@ -89,7 +90,7 @@ export default function Reports({ s, initialType = 'expense', onEdit }) {
           {cats.map((c) => (
             <div key={c.id}>
               <button className="rank-row" onClick={() => setOpenCat(openCat === c.id ? null : c.id)}>
-                <span className="cat-icon" style={{ background: c.color }}>{c.cat?.icon || '❔'}</span>
+                <span className="cat-icon" style={{ background: c.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
                 <span className="rank-main">
                   <span className="rank-top"><span>{c.cat?.name || '已刪除分類'}</span><span>{((c.value / total) * 100).toFixed(1)}%</span></span>
                   <span className="bar"><i style={{ width: `${(c.value / cats[0].value) * 100}%`, background: c.color }} /></span>

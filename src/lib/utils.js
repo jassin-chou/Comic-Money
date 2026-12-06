@@ -55,35 +55,25 @@ export function calc(expr) {
 
 // ---------- 預設分類 ----------
 export const DEFAULT_CATEGORIES = [
-  ['expense', '早餐', '🍳', '#FFD97D'],
-  ['expense', '午餐', '🍱', '#F9A86B'],
-  ['expense', '晚餐', '🍜', '#F58B8B'],
-  ['expense', '飲品', '🧋', '#C9A27E'],
-  ['expense', '點心', '🍰', '#F7B8D0'],
-  ['expense', '交通', '🚌', '#8EC5E8'],
-  ['expense', '購物', '🛍️', '#F6A5C0'],
-  ['expense', '娛樂', '🎮', '#B9A3E3'],
-  ['expense', '日用品', '🧴', '#9AD7C9'],
-  ['expense', '居住', '🏠', '#A7C7A0'],
-  ['expense', '醫療', '💊', '#E88DB8'],
-  ['expense', '其他', '📦', '#C8C8C8'],
-  ['income', '薪水', '💰', '#7FD1C7'],
-  ['income', '獎金', '🎁', '#F5A623'],
-  ['income', '零用錢', '🐷', '#F7B8D0'],
-  ['income', '股息', '📈', '#8EC5E8'],
-  ['income', '投資', '💹', '#B9A3E3'],
-  ['income', '其他', '✨', '#C8C8C8'],
+  ['expense', '早餐', 'egg-fried', '#FFD97D'],
+  ['expense', '午餐', 'utensils-crossed', '#F9A86B'],
+  ['expense', '晚餐', 'soup', '#F58B8B'],
+  ['expense', '飲品', 'cup-soda', '#C9A27E'],
+  ['expense', '點心', 'cake-slice', '#F7B8D0'],
+  ['expense', '交通', 'bus', '#8EC5E8'],
+  ['expense', '購物', 'shopping-bag', '#F6A5C0'],
+  ['expense', '娛樂', 'gamepad', '#B9A3E3'],
+  ['expense', '日用品', 'spray-can', '#9AD7C9'],
+  ['expense', '居住', 'house', '#A7C7A0'],
+  ['expense', '醫療', 'pill', '#E88DB8'],
+  ['expense', '其他', 'package', '#C8C8C8'],
+  ['income', '薪水', 'banknote', '#7FD1C7'],
+  ['income', '獎金', 'gift', '#F5A623'],
+  ['income', '零用錢', 'piggy-bank', '#F7B8D0'],
+  ['income', '股息', 'trending-up', '#8EC5E8'],
+  ['income', '投資', 'candlestick', '#B9A3E3'],
+  ['income', '其他', 'sparkles', '#C8C8C8'],
 ].map(([type, name, icon, color], i) => ({ type, name, icon, color, order: i }));
-
-export const EMOJIS = (
-  '🍳🍱🍜🍔🍕🍣🥗🍙🥪🍞🍰🍩🍦🧋☕🍺🍷🥤🍎🛒' +
-  '🚌🚇🚕🚗⛽🛵🚲✈️🚄🅿️' +
-  '🛍️👕👟👜💄💍🎁🧴🧻🧹' +
-  '🏠💡💧🔥📱💻📶🛋️🔧🪴' +
-  '🎮🎬🎤🎵📚🎨⚽🏋️🏖️🎟️' +
-  '💊🏥🦷👓🐶🐱👶🎓📝💼' +
-  '💰💵💳🐷📈💹🏦🪙✨🧧📦❤️⭐🔖'
-).match(/\p{Extended_Pictographic}(️)?/gu);
 
 export const SWATCHES = [
   '#FFD97D', '#F9A86B', '#F58B8B', '#F7B8D0', '#E88DB8', '#B9A3E3',
@@ -106,6 +96,29 @@ export function applyTheme(key) {
   Object.entries(t).forEach(([k, v]) => k !== 'name' && r.setProperty(`--${k}`, v));
   r.setProperty('--line', key === 'night' ? '#0E0F18' : '#1F1F1F');
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.bg);
+}
+
+// ---------- 字體 ----------
+export const FONT_SIZES = { s: ['小', 14], m: ['標準', 16], l: ['大', 18], xl: ['特大', 20] };
+export const FONT_FAMILIES = {
+  noto: { name: '思源黑體', css: "'Noto Sans TC'", url: 'Noto+Sans+TC:wght@500;700;900' },
+  round: { name: '圓體', css: "'Chiron GoRound TC'", url: 'Chiron+GoRound+TC:wght@500;700;900' },
+  huninn: { name: '粉圓', css: "'Huninn'", url: 'Huninn' },
+  wenkai: { name: '文楷', css: "'LXGW WenKai TC'", url: 'LXGW+WenKai+TC:wght@400;700' },
+  system: { name: '系統字型', css: "-apple-system, 'PingFang TC', 'Microsoft JhengHei'", url: '' },
+};
+export function applyFont(family = 'noto', size = 'm') {
+  const f = FONT_FAMILIES[family] || FONT_FAMILIES.noto;
+  if (f.url && !document.getElementById('font-' + family)) {
+    const l = document.createElement('link');
+    l.id = 'font-' + family;
+    l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?family=${f.url}&display=swap`;
+    document.head.appendChild(l);
+  }
+  const r = document.documentElement.style;
+  r.setProperty('--font', `${f.css}, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif`);
+  r.fontSize = `${(FONT_SIZES[size] || FONT_SIZES.m)[1]}px`;
 }
 
 // ---------- 雜項 ----------

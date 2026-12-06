@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './lib/useStore.js';
-import { applyTheme, sha256, todayKey, money, sumBy } from './lib/utils.js';
+import { applyTheme, applyFont, sha256, todayKey, money, sumBy } from './lib/utils.js';
+import { House, CalendarDays, ChartPie, Search as SearchIcon, Settings as SettingsIcon, Plus, Tags, Repeat, Target, Palette, Users, FileDown, Lock, Delete, Smile, Coins, PiggyBank, Wallet, ChevronRight } from 'lucide-react';
 import { useMedia } from './lib/useMedia.js';
 import Home from './views/Home.jsx';
 import Reports from './views/Reports.jsx';
@@ -21,6 +22,7 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState('');
   const [locked, setLocked] = useState(() => Boolean(localStorage.getItem('cm-pin')));
   const [theme, setThemeState] = useState(() => localStorage.getItem('cm-theme') || 'candy');
+  const [font, setFontState] = useState(() => ({ family: localStorage.getItem('cm-font') || 'noto', size: localStorage.getItem('cm-font-size') || 'm' }));
   const hiddenAt = useRef(0);
   const isDesktop = useMedia();
 
@@ -33,6 +35,22 @@ export default function App() {
     if (t && t !== theme) { setThemeState(t); localStorage.setItem('cm-theme', t); }
   }, [s.userDoc?.theme]); // eslint-disable-line
   const setTheme = (t) => { setThemeState(t); localStorage.setItem('cm-theme', t); s.user && s.setPref({ theme: t }); };
+
+  // 字型與字體大小（本機快取 + 雲端同步）
+  useEffect(() => applyFont(font.family, font.size), [font]);
+  useEffect(() => {
+    const f = s.userDoc?.fontFamily, z = s.userDoc?.fontSize;
+    if ((f && f !== font.family) || (z && z !== font.size)) {
+      const next = { family: f || font.family, size: z || font.size };
+      setFontState(next); localStorage.setItem('cm-font', next.family); localStorage.setItem('cm-font-size', next.size);
+    }
+  }, [s.userDoc?.fontFamily, s.userDoc?.fontSize]); // eslint-disable-line
+  const setFont = (patch) => {
+    const next = { ...font, ...patch };
+    setFontState(next);
+    localStorage.setItem('cm-font', next.family); localStorage.setItem('cm-font-size', next.size);
+    s.user && s.setPref({ fontFamily: next.family, fontSize: next.size });
+  };
 
   // 離開超過 3 分鐘自動上鎖
   useEffect(() => {
@@ -54,13 +72,13 @@ export default function App() {
       const key = 'cm-reminded-' + todayKey();
       if (hm >= t && !localStorage.getItem(key)) {
         localStorage.setItem(key, '1');
-        if (!s.records.some((r) => r.date === todayKey())) new Notification('該記帳囉！✍️', { body: '今天還沒有記帳，花 5 秒記一下吧～', icon: './icon.svg' });
+        if (!s.records.some((r) => r.date === todayKey())) new Notification('該記帳囉！', { body: '今天還沒有記帳，花 5 秒記一下吧～', icon: './icon.svg' });
       }
     }, 30000);
     return () => clearInterval(id);
   }, [s.records]);
 
-  useEffect(() => { if (s.error) { toast('⚠️ ' + s.error); s.setError(''); } }, [s.error]); // eslint-disable-line
+  useEffect(() => { if (s.error) { toast('錯誤：' + s.error); s.setError(''); } }, [s.error]); // eslint-disable-line
 
   // ---------- 畫面 ----------
   if (s.user === undefined) return <Splash />;
@@ -74,11 +92,11 @@ export default function App() {
   const monthKey = todayKey().slice(0, 7);
   const monthList = s.records.filter((r) => r.date?.startsWith(monthKey));
   const navItems = [
-    ['home-list', '🏠', '明細', view === 'home' && homeMode === 'list', () => { setHomeMode('list'); go('home'); }],
-    ['home-cal', '📅', '日曆', view === 'home' && homeMode === 'calendar', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
-    ['reports', '📊', '報表', view === 'reports', () => go('reports')],
-    ['search', '🔍', '搜尋', view === 'search', () => go('search')],
-    ['settings', '⚙️', '設定', view === 'settings', () => go('settings', isDesktop ? 'theme' : null)],
+    ['home-list', House, '明細', view === 'home' && homeMode === 'list', () => { setHomeMode('list'); go('home'); }],
+    ['home-cal', CalendarDays, '日曆', view === 'home' && homeMode === 'calendar', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
+    ['reports', ChartPie, '報表', view === 'reports', () => go('reports')],
+    ['search', SearchIcon, '搜尋', view === 'search', () => go('search')],
+    ['settings', SettingsIcon, '設定', view === 'settings', () => go('settings', isDesktop ? 'theme' : null)],
   ];
 
   return (
@@ -88,10 +106,10 @@ export default function App() {
           <img src="./icon.svg" alt="" />
           <div><b>漫畫記帳</b><small>Comic Money</small></div>
         </div>
-        <button className="side-add" onClick={() => setForm({ type: 'expense', date: defaultDate(period) })}>＋ 記一筆</button>
+        <button className="side-add" onClick={() => setForm({ type: 'expense', date: defaultDate(period) })}><Plus size="1.2em" strokeWidth={3} /> 記一筆</button>
         <nav>
           {navItems.map(([k, i, l, on, f]) => (
-            <button key={k} className={`side-item ${on ? 'on' : ''}`} onClick={f}><span>{i}</span>{l}</button>
+            <button key={k} className={`side-item ${on ? 'on' : ''}`} onClick={f}><Ico as={i} />{l}</button>
           ))}
         </nav>
         <div className="side-month">
@@ -100,9 +118,9 @@ export default function App() {
           <div><span className="hl inc">收入</span><b>{money(sumBy(monthList, 'income'))}</b></div>
         </div>
         <button className="side-user" onClick={() => go('settings', 'ledger')}>
-          {s.user.photo ? <img src={s.user.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar-sm">🙂</span>}
+          {s.user.photo ? <img src={s.user.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar-sm"><Smile size={20} /></span>}
           <span className="grow"><b>{s.ledger.name}</b><small>{s.user.name}</small></span>
-          <span className="chev">›</span>
+          <span className="chev"><ChevronRight size={18} /></span>
         </button>
       </aside>
 
@@ -114,36 +132,36 @@ export default function App() {
         )}
         {view === 'reports' && <Reports key={reportType} s={s} initialType={reportType} onEdit={openEdit} isDesktop={isDesktop} />}
         {view === 'search' && <Search s={s} onEdit={openEdit} />}
-        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} toast={toast} isDesktop={isDesktop} />}
+        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} isDesktop={isDesktop} />}
       </main>
 
       <nav className="bottom-nav">
-        <NavBtn on={view === 'home'} onClick={() => go('home')} icon="🏠" label="明細" />
-        <NavBtn on={view === 'reports'} onClick={() => go('reports')} icon="📊" label="報表" />
-        <button className="fab" onClick={() => setForm({ type: 'expense', date: defaultDate(period) })} aria-label="記一筆">＋</button>
-        <NavBtn on={view === 'search'} onClick={() => go('search')} icon="🔍" label="搜尋" />
-        <NavBtn on={view === 'settings'} onClick={() => go('settings')} icon="⚙️" label="設定" />
+        <NavBtn on={view === 'home'} onClick={() => go('home')} icon={House} label="明細" />
+        <NavBtn on={view === 'reports'} onClick={() => go('reports')} icon={ChartPie} label="報表" />
+        <button className="fab" onClick={() => setForm({ type: 'expense', date: defaultDate(period) })} aria-label="記一筆"><Plus size={34} strokeWidth={3.2} /></button>
+        <NavBtn on={view === 'search'} onClick={() => go('search')} icon={SearchIcon} label="搜尋" />
+        <NavBtn on={view === 'settings'} onClick={() => go('settings')} icon={SettingsIcon} label="設定" />
       </nav>
 
       {drawer && (
         <div className="sheet-backdrop left" onClick={() => setDrawer(false)}>
           <aside className="drawer" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-head">
-              <span className="logo">💰</span>
+              <img className="logo" src="./icon.svg" alt="" />
               <div><b>{s.ledger.name}</b><br /><small>{s.user.name}</small></div>
             </div>
             {[
-              ['📅', '日曆檢視', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
-              ['📊', '帳務報表', () => go('reports')],
-              ['🔍', '搜尋', () => go('search')],
-              ['🏷️', '分類管理', () => go('settings', 'categories')],
-              ['🔁', '固定收支', () => go('settings', 'recurring')],
-              ['🎯', '每月預算', () => go('settings', 'budget')],
-              ['🎨', '主題配色', () => go('settings', 'theme')],
-              ['👫', '帳本與共享', () => go('settings', 'ledger')],
-              ['📤', '匯出 / 匯入', () => go('settings', 'data')],
+              [CalendarDays, '日曆檢視', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
+              [ChartPie, '帳務報表', () => go('reports')],
+              [SearchIcon, '搜尋', () => go('search')],
+              [Tags, '分類管理', () => go('settings', 'categories')],
+              [Repeat, '固定收支', () => go('settings', 'recurring')],
+              [Target, '每月預算', () => go('settings', 'budget')],
+              [Palette, '主題配色', () => go('settings', 'theme')],
+              [Users, '帳本與共享', () => go('settings', 'ledger')],
+              [FileDown, '匯出 / 匯入', () => go('settings', 'data')],
             ].map(([i, l, f]) => (
-              <button key={l} className="menu-item" onClick={f}><span className="menu-ic">{i}</span><span>{l}</span></button>
+              <button key={l} className="menu-item" onClick={f}><span className="menu-ic"><Ico as={i} size={18} /></span><span>{l}</span></button>
             ))}
           </aside>
         </div>
@@ -151,7 +169,7 @@ export default function App() {
 
       {form && (
         <RecordForm initial={form} categories={s.categories} records={s.records}
-          onSave={async (r) => { await s.saveRecord(r); toast(r.id ? '已更新 ✏️' : '記好了！✨'); }}
+          onSave={async (r) => { await s.saveRecord(r); toast(r.id ? '已更新' : '記好了！'); }}
           onDelete={async (id) => { if (confirm('刪除這筆紀錄？')) { await s.deleteRecord(id); setForm(null); toast('已刪除'); } }}
           onClose={() => setForm(null)}
           onManage={() => { setForm(null); go('settings', 'categories'); }} />
@@ -167,12 +185,14 @@ function defaultDate(p) {
   return t;
 }
 
+const Ico = ({ as: C, size = 20 }) => <C size={size} strokeWidth={2.3} className="ico" />;
+
 const NavBtn = ({ on, onClick, icon, label }) => (
-  <button className={`nav-btn ${on ? 'on' : ''}`} onClick={onClick}><span>{icon}</span><small>{label}</small></button>
+  <button className={`nav-btn ${on ? 'on' : ''}`} onClick={onClick}><Ico as={icon} size={23} /><small>{label}</small></button>
 );
 
 function Splash({ text = '載入中…' }) {
-  return <div className="splash"><div className="splash-coin">💰</div><p>{text}</p></div>;
+  return <div className="splash"><img className="splash-coin" src="./icon.svg" alt="" /><p>{text}</p></div>;
 }
 
 function Login({ onLogin, toastMsg }) {
@@ -180,7 +200,7 @@ function Login({ onLogin, toastMsg }) {
     <div className="login">
       <div className="login-badge">簡單記帳</div>
       <h1 className="comic-title">繽紛色彩<br />輕鬆記帳</h1>
-      <div className="login-donuts"><span>🍩</span><span>💰</span><span>🐷</span></div>
+      <div className="login-donuts"><span style={{ background: 'var(--exp)' }}><Wallet size={34} /></span><span style={{ background: 'var(--accent)' }}><Coins size={34} /></span><span style={{ background: 'var(--inc)' }}><PiggyBank size={34} /></span></div>
       <button className="big-btn google" onClick={onLogin}>
         <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" /><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" /><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" /><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" /></svg>
         使用 Google 登入
@@ -208,12 +228,12 @@ function LockScreen({ onUnlock, onForgot }) {
   }, []);
   return (
     <div className="lock">
-      <div className="lock-icon">🔒</div>
+      <div className="lock-icon"><Lock size={34} strokeWidth={2.4} /></div>
       <p>請輸入密碼</p>
       <div className={`dots ${err ? 'shake' : ''}`}>{[0, 1, 2, 3].map((i) => <i key={i} className={i < pin.length ? 'on' : ''} />)}</div>
       <div className="lock-pad">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) => (
-          k ? <button key={i} onClick={() => setPin((p) => (k === '⌫' ? p.slice(0, -1) : p.length < 4 ? p + k : p))}>{k}</button> : <span key={i} />
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k, i) => (
+          k ? <button key={i} aria-label={k === 'del' ? '刪除' : k} onClick={() => setPin((p) => (k === 'del' ? p.slice(0, -1) : p.length < 4 ? p + k : p))}>{k === 'del' ? <Delete size={26} /> : k}</button> : <span key={i} />
         ))}
       </div>
       {onForgot && <button className="link" onClick={() => confirm('忘記密碼：會登出並清除此裝置的密碼鎖，重新登入即可。繼續？') && onForgot()}>忘記密碼？</button>}

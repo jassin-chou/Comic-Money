@@ -1,31 +1,36 @@
 import { useState } from 'react';
-import { THEMES, EMOJIS, SWATCHES, money, sha256, toCSV, parseCSV, todayKey, fmt } from '../lib/utils.js';
+import { THEMES, SWATCHES, FONT_SIZES, FONT_FAMILIES, money, sha256, toCSV, parseCSV, todayKey, fmt } from '../lib/utils.js';
+import { CatGlyph, ICON_GROUPS } from '../lib/icons.jsx';
+import {
+  Palette, Tags, Repeat, Target, Users, Lock, BellRing, FileDown, CircleUser, ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
+  Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus,
+} from 'lucide-react';
 
 const SECTIONS = [
-  ['theme', '🎨', '主題配色'],
-  ['categories', '🏷️', '分類管理'],
-  ['recurring', '🔁', '固定收支'],
-  ['budget', '🎯', '每月預算'],
-  ['ledger', '👫', '帳本與共享'],
-  ['lock', '🔒', '密碼鎖'],
-  ['reminder', '⏰', '記帳提醒'],
-  ['data', '📤', '匯出 / 匯入'],
-  ['account', '👤', '帳號'],
+  ['theme', Palette, '主題與字體'],
+  ['categories', Tags, '分類管理'],
+  ['recurring', Repeat, '固定收支'],
+  ['budget', Target, '每月預算'],
+  ['ledger', Users, '帳本與共享'],
+  ['lock', Lock, '密碼鎖'],
+  ['reminder', BellRing, '記帳提醒'],
+  ['data', FileDown, '匯出 / 匯入'],
+  ['account', CircleUser, '帳號'],
 ];
 
-export default function Settings({ s, section, setSection, theme, setTheme, toast, isDesktop }) {
+export default function Settings({ s, section, setSection, theme, setTheme, font, setFont, toast, isDesktop }) {
   const current = section || (isDesktop ? 'theme' : null);
   const menu = (
     <div className="settings-menu">
       <h1 className="page-title">設定</h1>
       <div className="card menu-list">
-        {SECTIONS.map(([k, i, l]) => (
+        {SECTIONS.map(([k, I, l]) => (
           <button key={k} className={`menu-item ${isDesktop && current === k ? 'on' : ''}`} onClick={() => setSection(k)}>
-            <span className="menu-ic">{i}</span><span>{l}</span><span className="chev">›</span>
+            <span className="menu-ic"><I size={18} strokeWidth={2.3} /></span><span>{l}</span><span className="chev"><ChevronRight size={20} /></span>
           </button>
         ))}
       </div>
-      <p className="foot-hint">{s.mode === 'local' ? '⚠️ 本機試用模式：資料只存在這個瀏覽器' : '☁️ 已連線 Firebase，資料自動雲端同步'}</p>
+      <p className="foot-hint">{s.mode === 'local' ? <><TriangleAlert size="1em" className="inline-ico" /> 本機試用模式：資料只存在這個瀏覽器</> : <><Cloud size="1em" className="inline-ico" /> 已連線 Firebase，資料自動雲端同步</>}</p>
     </div>
   );
   if (!current) return <div className="page">{menu}</div>;
@@ -34,28 +39,49 @@ export default function Settings({ s, section, setSection, theme, setTheme, toas
   const panel = (
     <div className="settings-panel">
       <div className="page-head">
-        {!isDesktop && <button className="icon-btn" onClick={() => setSection(null)} aria-label="返回">‹</button>}
+        {!isDesktop && <button className="icon-btn" onClick={() => setSection(null)} aria-label="返回"><ChevronLeft size={22} strokeWidth={2.6} /></button>}
         <h1 className="page-title">{title}</h1>
       </div>
-      <Comp key={current} s={s} theme={theme} setTheme={setTheme} toast={toast} />
+      <Comp key={current} s={s} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} />
     </div>
   );
   return <div className="page settings-page">{isDesktop && menu}{panel}</div>;
 }
 
 // ---------------- 主題 ----------------
-function ThemePanel({ theme, setTheme }) {
+function ThemePanel({ theme, setTheme, font, setFont }) {
   return (
+    <>
+    <div className="card font-card">
+      <h3 className="card-title"><Type size="1em" className="inline-ico" /> 字體大小</h3>
+      <div className="font-sizes">
+        {Object.entries(FONT_SIZES).map(([k, [label, px]]) => (
+          <button key={k} className={`font-size-btn ${font.size === k ? 'on' : ''}`} onClick={() => setFont({ size: k })}>
+            <span style={{ fontSize: px * 1.25 }}>字</span><small>{label}</small>
+          </button>
+        ))}
+      </div>
+      <h3 className="card-title">字型</h3>
+      <div className="font-families">
+        {Object.entries(FONT_FAMILIES).map(([k, f]) => (
+          <button key={k} className={`font-family-btn ${font.family === k ? 'on' : ''}`} onClick={() => setFont({ family: k })} style={{ fontFamily: `${f.css}, sans-serif` }}>
+            <b>{f.name}</b><span>記帳好簡單 $1,234</span>{font.family === k && <Check size={18} strokeWidth={3} className="font-check" />}
+          </button>
+        ))}
+      </div>
+    </div>
+    <h3 className="section-title">主題配色</h3>
     <div className="theme-grid">
       {Object.entries(THEMES).map(([k, t]) => (
         <button key={k} className={`theme-card ${theme === k ? 'on' : ''}`} onClick={() => setTheme(k)} style={{ background: t.bg }}>
           <span className="theme-preview" style={{ background: t.paper }}>
             <i style={{ background: t.exp }} /><i style={{ background: t.inc }} /><i style={{ background: t.accent }} />
           </span>
-          <b style={{ color: k === 'night' ? '#fff' : '#1f1f1f' }}>{t.name}{theme === k ? ' ✓' : ''}</b>
+          <b style={{ color: k === 'night' ? '#fff' : '#1f1f1f' }}>{t.name}{theme === k && <Check size={16} strokeWidth={3.2} className="inline-ico" />}</b>
         </button>
       ))}
     </div>
+    </>
   );
 }
 
@@ -91,16 +117,16 @@ function CategoryPanel({ s, toast }) {
       <div className="card list-card">
         {list.map((c, i) => (
           <div className="row" key={c.id}>
-            <span className="cat-icon" style={{ background: c.color }}>{c.icon}</span>
+            <span className="cat-icon" style={{ background: c.color }}><CatGlyph icon={c.icon} /></span>
             <span className="grow">{c.name} <small className="muted">{counts[c.id] || 0} 筆</small></span>
-            <button className="mini" onClick={() => move(i, -1)} disabled={i === 0}>▲</button>
-            <button className="mini" onClick={() => move(i, 1)} disabled={i === list.length - 1}>▼</button>
-            <button className="mini" onClick={() => setEdit(c)}>✎</button>
-            <button className="mini danger" onClick={() => del(c)}>✕</button>
+            <button className="mini" aria-label="上移" onClick={() => move(i, -1)} disabled={i === 0}><ChevronUp size={16} strokeWidth={3} /></button>
+            <button className="mini" aria-label="下移" onClick={() => move(i, 1)} disabled={i === list.length - 1}><ChevronDown size={16} strokeWidth={3} /></button>
+            <button className="mini" aria-label="編輯" onClick={() => setEdit(c)}><Pencil size={14} strokeWidth={2.6} /></button>
+            <button className="mini danger" aria-label="刪除" onClick={() => del(c)}><X size={16} strokeWidth={3} /></button>
           </div>
         ))}
       </div>
-      <button className="big-btn" onClick={() => setEdit({ type, name: '', icon: '🔖', color: SWATCHES[list.length % SWATCHES.length], order: s.categories.length })}>＋ 新增{type === 'expense' ? '支出' : '收入'}分類</button>
+      <button className="big-btn" onClick={() => setEdit({ type, name: '', icon: 'tag', color: SWATCHES[list.length % SWATCHES.length], order: s.categories.length })}><Plus size={20} strokeWidth={3} /> 新增{type === 'expense' ? '支出' : '收入'}分類</button>
       {edit && <CategoryEditor c={edit} onClose={() => setEdit(null)} onSave={async (c) => { await s.saveCategory(c); setEdit(null); toast('已儲存分類'); }} />}
     </>
   );
@@ -108,31 +134,33 @@ function CategoryPanel({ s, toast }) {
 
 function CategoryEditor({ c, onClose, onSave }) {
   const [v, setV] = useState(c);
-  const [custom, setCustom] = useState('');
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
-          <button className="icon-btn" onClick={onClose}>✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
           <b>{c.id ? '編輯分類' : '新增分類'}</b>
           <button className="pill" disabled={!v.name.trim()} onClick={() => onSave({ ...v, name: v.name.trim() })}>儲存</button>
         </div>
         <div className="cat-preview">
-          <span className="cat-icon lg" style={{ background: v.color }}>{v.icon}</span>
+          <span className="cat-icon lg" style={{ background: v.color }}><CatGlyph icon={v.icon} size="1.1em" /></span>
           <input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="分類名稱" maxLength={8} autoFocus />
         </div>
         <p className="label">顏色</p>
         <div className="swatches">
           {SWATCHES.map((col) => <button key={col} className={v.color === col ? 'on' : ''} style={{ background: col }} onClick={() => setV({ ...v, color: col })} />)}
-          <label className="swatch-custom" style={{ background: v.color }}>🎨<input type="color" value={v.color} onChange={(e) => setV({ ...v, color: e.target.value })} /></label>
+          <label className="swatch-custom" style={{ background: v.color }}><Pipette size={15} strokeWidth={2.6} /><input type="color" value={v.color} onChange={(e) => setV({ ...v, color: e.target.value })} /></label>
         </div>
         <p className="label">圖示</p>
-        <div className="emoji-grid">
-          {EMOJIS.map((em) => <button key={em} className={v.icon === em ? 'on' : ''} onClick={() => setV({ ...v, icon: em })}>{em}</button>)}
-        </div>
-        <div className="row">
-          <input className="grow" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="或輸入任何 emoji / 文字" maxLength={4} />
-          <button className="pill" onClick={() => custom && setV({ ...v, icon: custom })}>使用</button>
+        <div className="icon-picker">
+          {ICON_GROUPS.map(([g, names]) => (
+            <div key={g}>
+              <small className="icon-group">{g}</small>
+              <div className="emoji-grid">
+                {names.map((n) => <button key={n} aria-label={n} className={v.icon === n ? 'on' : ''} onClick={() => setV({ ...v, icon: n })}><CatGlyph icon={n} size={22} /></button>)}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -152,20 +180,20 @@ function RecurringPanel({ s, toast }) {
           const c = s.catMap[r.categoryId];
           return (
             <div className="row" key={r.id} style={{ opacity: r.active === false ? 0.5 : 1 }}>
-              <span className="cat-icon" style={{ background: c?.color }}>{c?.icon}</span>
+              <span className="cat-icon" style={{ background: c?.color }}><CatGlyph icon={c?.icon || 'tag'} /></span>
               <span className="grow">{r.note || c?.name}<br /><small className="muted">每月 {r.day} 號 · {r.startMonth} 起{r.active === false ? ' · 暫停' : ''}</small></span>
               <b className={r.type === 'expense' ? 'neg' : 'pos'}>{r.type === 'expense' ? '-' : '+'}{money(r.amount)}</b>
-              <button className="mini" onClick={() => setEdit(r)}>✎</button>
+              <button className="mini" aria-label="編輯" onClick={() => setEdit(r)}><Pencil size={14} strokeWidth={2.6} /></button>
             </div>
           );
         })}
       </div>
-      <button className="big-btn" onClick={() => setEdit({ type: 'expense', categoryId: firstCat('expense'), amount: '', note: '', day: new Date().getDate(), startMonth: todayKey().slice(0, 7), active: true })}>＋ 新增固定收支</button>
+      <button className="big-btn" onClick={() => setEdit({ type: 'expense', categoryId: firstCat('expense'), amount: '', note: '', day: new Date().getDate(), startMonth: todayKey().slice(0, 7), active: true })}><Plus size={20} strokeWidth={3} /> 新增固定收支</button>
       {edit && (
         <div className="sheet-backdrop" onClick={() => setEdit(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
-              <button className="icon-btn" onClick={() => setEdit(null)}>✕</button>
+              <button className="icon-btn" onClick={() => setEdit(null)} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
               <b>{edit.id ? '編輯固定收支' : '新增固定收支'}</b>
               <button className="pill" disabled={!(Number(edit.amount) > 0) || !edit.categoryId} onClick={async () => { await s.saveRecurring(edit); setEdit(null); toast('已儲存，會自動產生紀錄'); }}>儲存</button>
             </div>
@@ -175,7 +203,7 @@ function RecurringPanel({ s, toast }) {
             </div>
             <div className="form">
               <label>分類<select value={edit.categoryId} onChange={(e) => setEdit({ ...edit, categoryId: e.target.value })}>
-                {s.categories.filter((c) => c.type === edit.type).map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                {s.categories.filter((c) => c.type === edit.type).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select></label>
               <label>金額<input type="number" inputMode="decimal" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} placeholder="0" /></label>
               <label>備註<input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} placeholder="例如：房租、Netflix" /></label>
@@ -220,7 +248,7 @@ function LedgerPanel({ s, toast }) {
         <h3 className="card-title">切換帳本</h3>
         {(s.ledgers || []).map((l) => (
           <button key={l.id} className={`row ledger-row ${l.id === s.currentId ? 'on' : ''}`} onClick={() => s.switchLedger(l.id)}>
-            <span>📒</span><span className="grow">{l.name}<br /><small className="muted">{(l.members || []).length} 位成員</small></span>
+            <BookOpen size={20} strokeWidth={2.3} /><span className="grow">{l.name}<br /><small className="muted">{(l.members || []).length} 位成員</small></span>
             {l.id === s.currentId && <b>使用中</b>}
           </button>
         ))}
@@ -239,7 +267,7 @@ function LedgerPanel({ s, toast }) {
               <button className="pill" onClick={() => { navigator.clipboard?.writeText(s.currentId); toast('已複製帳本代碼'); }}>複製</button>
             </div>
             <p className="label">成員</p>
-            <div className="members">{Object.entries(members).map(([id, n]) => <span key={id} className="chip">{id === s.ledger?.owner ? '👑' : '🙂'} {n}</span>)}</div>
+            <div className="members">{Object.entries(members).map(([id, n]) => <span key={id} className="chip">{id === s.ledger?.owner ? <Crown size="1em" className="inline-ico" /> : <Smile size="1em" className="inline-ico" />} {n}</span>)}</div>
             <div className="row">
               <input className="grow" value={joinId} onChange={(e) => setJoinId(e.target.value)} placeholder="貼上別人的帳本代碼" />
               <button className="pill" onClick={async () => { try { await s.joinLedger(joinId); setJoinId(''); toast('已加入帳本'); } catch (e) { toast('加入失敗：' + e.message); } }}>加入帳本</button>
@@ -290,7 +318,7 @@ function ReminderPanel({ toast }) {
     <div className="card form">
       <p className="muted">網頁版限制：只有在網頁（或加到主畫面的 App）開著時才會提醒；到了設定時間如果今天還沒記帳，就會跳出通知。</p>
       <label>提醒時間<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-      <p className="muted">通知權限：{perm === 'granted' ? '✅ 已允許' : perm === 'denied' ? '❌ 已封鎖（請到瀏覽器設定開啟）' : perm === 'unsupported' ? '此瀏覽器不支援' : '尚未允許'}</p>
+      <p className="muted">通知權限：{perm === 'granted' ? '已允許' : perm === 'denied' ? '已封鎖（請到瀏覽器設定開啟）' : perm === 'unsupported' ? '此瀏覽器不支援' : '尚未允許'}</p>
       <button className="big-btn" onClick={async () => {
         if (typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission();
         if (time) localStorage.setItem('cm-remind', time); else localStorage.removeItem('cm-remind');
@@ -328,11 +356,11 @@ function DataPanel({ s, toast }) {
     <>
       <div className="card form">
         <p>目前帳本共 <b>{s.records.length}</b> 筆紀錄，支出合計 {money(s.records.filter((r) => r.type === 'expense').reduce((a, r) => a + r.amount, 0))}</p>
-        <button className="big-btn" onClick={exportCSV}>📤 匯出 CSV（可用 Excel 開啟）</button>
+        <button className="big-btn" onClick={exportCSV}><Download size={20} strokeWidth={2.6} /> 匯出 CSV（可用 Excel 開啟）</button>
       </div>
       <div className="card form">
         <p className="muted">匯入格式：日期, 類型(支出/收入), 分類, 金額, 備註。找不到的分類會自動建立。</p>
-        <label className="big-btn file">📥 選擇 CSV 匯入<input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files[0] && importCSV(e.target.files[0]).finally(() => (e.target.value = ''))} /></label>
+        <label className="big-btn file"><Upload size={20} strokeWidth={2.6} /> 選擇 CSV 匯入<input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files[0] && importCSV(e.target.files[0]).finally(() => (e.target.value = ''))} /></label>
       </div>
     </>
   );
@@ -351,7 +379,7 @@ function AccountPanel({ s }) {
   return (
     <div className="card form">
       <div className="row">
-        {s.user.photo ? <img className="avatar" src={s.user.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar">🙂</span>}
+        {s.user.photo ? <img className="avatar" src={s.user.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar"><Smile size={26} /></span>}
         <span className="grow"><b>{s.user.name}</b><br /><small className="muted">{s.user.email}</small></span>
       </div>
       <p className="muted">共 {fmt(s.records.length)} 筆紀錄已同步到雲端。</p>

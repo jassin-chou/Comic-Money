@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { backend } from './backend.js';
 import { DEFAULT_CATEGORIES, todayKey, daysInMonth, pad } from './utils.js';
+import { isLegacyIcon, resolveIcon } from './icons.jsx';
 
 const LS_LEDGER = 'comic-money-ledger';
 
@@ -69,6 +70,15 @@ export function useStore() {
     ];
     return () => us.forEach((u) => u());
   }, [currentId]);
+
+  // ---- 舊版 emoji 分類圖示自動轉成線條圖示 ----
+  useEffect(() => {
+    if (!currentId) return;
+    const legacy = categories.filter((c) => isLegacyIcon(c.icon));
+    if (!legacy.length) return;
+    backend.batchSet(legacy.map((c) => ({ path: `ledgers/${currentId}/categories/${c.id}`, data: { icon: resolveIcon(c.icon) } })))
+      .catch(() => {});
+  }, [currentId, categories]);
 
   // ---- 固定收支：自動產生到今天為止的紀錄 ----
   const genDone = useRef('');
@@ -171,7 +181,7 @@ export function useStore() {
         if (!catMap.has(key)) {
           const id = backend.newId();
           catMap.set(key, id);
-          newCats.push({ path: `${base}/categories/${id}`, data: { type: r.type, name: r.categoryName || '其他', icon: '🔖', color: '#C8C8C8', order: 100 + newCats.length } });
+          newCats.push({ path: `${base}/categories/${id}`, data: { type: r.type, name: r.categoryName || '其他', icon: 'tag', color: '#C8C8C8', order: 100 + newCats.length } });
         }
         return { path: `${base}/records/${backend.newId()}`, data: {
           type: r.type, amount: Number(r.amount), categoryId: catMap.get(key), note: r.note || '',

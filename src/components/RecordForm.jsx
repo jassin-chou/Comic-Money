@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { calc, fmt, todayKey, weekday } from '../lib/utils.js';
+import { CatGlyph } from '../lib/icons.jsx';
+import { X, Trash2, Delete, CalendarDays, Plus } from 'lucide-react';
 
 export default function RecordForm({ initial, categories, records, onSave, onDelete, onClose, onManage }) {
   const editing = Boolean(initial?.id);
@@ -39,7 +41,7 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
 
   const press = (k) => {
     if (k === 'C') return setExpr('');
-    if (k === '⌫') return setExpr((e) => e.slice(0, -1));
+    if (k === 'del') return setExpr((e) => e.slice(0, -1));
     if (k === '=') return setExpr(value ? String(value) : '');
     setExpr((e) => {
       if (/[+\-×÷]/.test(k)) {
@@ -78,7 +80,7 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
       else if (e.key === '+' || e.key === '-') press(e.key);
       else if (e.key === '*') press('×');
       else if (e.key === '/') { e.preventDefault(); press('÷'); }
-      else if (e.key === 'Backspace') press('⌫');
+      else if (e.key === 'Backspace') press('del');
       else if (e.key === 'Enter' || e.key === '=') submit();
       else if (e.key === 'Escape') onClose();
     };
@@ -86,39 +88,39 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
     return () => window.removeEventListener('keydown', h);
   });
 
-  const keys = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '.', '0', '⌫', '+'];
+  const keys = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '.', '0', 'del', '+'];
   const cat = categories.find((c) => c.id === categoryId);
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet record-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
-          <button className="icon-btn" onClick={onClose} aria-label="關閉">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
           <div className="seg">
             <button className={type === 'expense' ? 'on exp' : ''} onClick={() => setType('expense')}>支出</button>
             <button className={type === 'income' ? 'on inc' : ''} onClick={() => setType('income')}>收入</button>
           </div>
           {editing ? (
-            <button className="icon-btn danger" onClick={() => onDelete(initial.id)} aria-label="刪除">🗑</button>
+            <button className="icon-btn danger" onClick={() => onDelete(initial.id)} aria-label="刪除"><Trash2 size={18} strokeWidth={2.4} /></button>
           ) : <span style={{ width: 36 }} />}
         </div>
 
         <div className="cat-grid">
           {cats.map((c) => (
             <button key={c.id} className={`cat-btn ${c.id === categoryId ? 'on' : ''}`} onClick={() => setCategoryId(c.id)}>
-              <span className="cat-icon" style={{ background: c.color }}>{c.icon}</span>
+              <span className="cat-icon" style={{ background: c.color }}><CatGlyph icon={c.icon} /></span>
               <span className="cat-name">{c.name}</span>
             </button>
           ))}
           <button className="cat-btn" onClick={onManage}>
-            <span className="cat-icon add">＋</span>
+            <span className="cat-icon add"><Plus size="1.1em" strokeWidth={2.8} /></span>
             <span className="cat-name">管理</span>
           </button>
         </div>
 
         <div className={`amount-row ${type} ${shake ? 'shake' : ''}`}>
           <span className="amount-cat">
-            {cat && <span className="cat-icon sm" style={{ background: cat.color }}>{cat.icon}</span>}
+            {cat && <span className="cat-icon sm" style={{ background: cat.color }}><CatGlyph icon={cat.icon} /></span>}
             {cat?.name}
           </span>
           <span className="amount-val">
@@ -130,7 +132,7 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
         <div className="note-row">
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="備註（選填）" maxLength={60} />
           <label className="date-chip">
-            📅 {date === todayKey() ? '今天' : `${date.slice(5).replace('-', '/')} ${weekday(date).slice(2)}`}
+            <CalendarDays size="1.1em" /> {date === todayKey() ? '今天' : `${date.slice(5).replace('-', '/')} ${weekday(date).slice(2)}`}
             <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </label>
         </div>
@@ -140,7 +142,7 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
               const c = categories.find((x) => x.id === s.categoryId);
               return (
                 <button key={i} className="chip" onClick={() => { setNote(s.note); setCategoryId(s.categoryId); setExpr(String(s.amount)); }}>
-                  {c?.icon} {s.note} <b>${fmt(s.amount)}</b>
+                  {c && <CatGlyph icon={c.icon} />} {s.note} <b>${fmt(s.amount)}</b>
                 </button>
               );
             })}
@@ -149,7 +151,7 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
 
         <div className="keypad">
           {keys.map((k) => (
-            <button key={k} className={/[+\-×÷]/.test(k) ? 'op' : ''} onClick={() => press(k)}>{k}</button>
+            <button key={k} className={/[+\-×÷]/.test(k) ? 'op' : ''} aria-label={k === 'del' ? '刪除' : k} onClick={() => press(k)}>{k === 'del' ? <Delete size={24} strokeWidth={2.4} /> : k}</button>
           ))}
           <button className="op" onClick={() => press('C')}>C</button>
           <button className={`ok ${type}`} disabled={busy} onClick={submit}>{hasOp ? '=' : 'OK'}</button>

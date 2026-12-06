@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import RecordList from '../components/RecordList.jsx';
 import { addDays, daysInMonth, fmt, pad, todayKey, WEEK } from '../lib/utils.js';
+import { Flame, BookCheck, Check } from 'lucide-react';
 
 export default function CalendarView({ s, period, onEdit }) {
   const today = todayKey();
@@ -35,8 +36,8 @@ export default function CalendarView({ s, period, onEdit }) {
   return (
     <div className="calendar-wrap">
       <div className="streak-card">
-        <div><span className="big">🔥 {streak}</span><small>連續記帳天數</small></div>
-        <div><span className="big">📒 {recordedDays}</span><small>本月記帳天數</small></div>
+        <div><span className="big"><Flame size="1em" strokeWidth={2.6} /> {streak}</span><small>連續記帳天數</small></div>
+        <div><span className="big"><BookCheck size="1em" strokeWidth={2.6} /> {recordedDays}</span><small>本月記帳天數</small></div>
       </div>
       <div className="calendar card">
         {WEEK.map((w) => <div key={w} className="cal-w">{w}</div>)}
@@ -45,7 +46,7 @@ export default function CalendarView({ s, period, onEdit }) {
           const d = byDay[k];
           return (
             <button key={k} className={`cal-d ${k === selected ? 'sel' : ''} ${k === today ? 'today' : ''} ${d ? 'has' : ''} ${k > today ? 'future' : ''}`} onClick={() => setSel(k)}>
-              <span className="n">{Number(k.slice(8))}{d && k <= today ? <i className="stamp">✓</i> : null}</span>
+              <span className="n">{Number(k.slice(8))}{d && k <= today ? <i className="stamp"><Check size={9} strokeWidth={4} /></i> : null}</span>
               {d?.exp ? <span className="e">-{short(d.exp)}</span> : null}
               {d?.inc ? <span className="i">+{short(d.inc)}</span> : null}
             </button>

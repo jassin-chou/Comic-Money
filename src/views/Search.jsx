@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import RecordList from '../components/RecordList.jsx';
 import { money, sumBy } from '../lib/utils.js';
+import { Search as SearchIcon } from 'lucide-react';
 
 export default function Search({ s, onEdit }) {
   const [q, setQ] = useState('');
@@ -27,7 +28,7 @@ export default function Search({ s, onEdit }) {
     <div className="page">
       <h1 className="page-title">搜尋帳務</h1>
       <div className="search-box card">
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 備註、分類、金額、日期…" />
+        <label className="search-input"><SearchIcon size={20} strokeWidth={2.6} /><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="備註、分類、金額、日期…" /></label>
         <div className="filters">
           <select value={type} onChange={(e) => { setType(e.target.value); setCatId(''); }}>
             <option value="all">全部</option><option value="expense">支出</option><option value="income">收入</option>
@@ -35,7 +36,7 @@ export default function Search({ s, onEdit }) {
           <select value={catId} onChange={(e) => setCatId(e.target.value)}>
             <option value="">所有分類</option>
             {s.categories.filter((c) => type === 'all' || c.type === type).map((c) => (
-              <option key={c.id} value={c.id}>{c.icon} {c.name}{type === 'all' ? (c.type === 'expense' ? '（支）' : '（收）') : ''}</option>
+              <option key={c.id} value={c.id}>{c.name}{type === 'all' ? (c.type === 'expense' ? '（支）' : '（收）') : ''}</option>
             ))}
           </select>
           <input type="number" inputMode="decimal" placeholder="最低$" value={min} onChange={(e) => setMin(e.target.value)} />
