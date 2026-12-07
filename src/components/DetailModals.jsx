@@ -3,13 +3,22 @@ import { useMemo } from 'react';
 import RecordList from './RecordList.jsx';
 import { CatGlyph } from '../lib/icons.jsx';
 import { fmt, money, weekday, parseKey, addDays } from '../lib/utils.js';
-import { X, Pencil, Trash2, CopyPlus, CalendarDays, Tag, StickyNote, User, Repeat, Clock, FileInput, ChevronRight } from 'lucide-react';
+import { X, Pencil, Trash2, CopyPlus, CalendarDays, Tag, StickyNote, User, Repeat, Clock, FileInput, ChevronLeft } from 'lucide-react';
 
-function Modal({ onClose, children, className = '' }) {
+// 第二層以後的視窗：較窄、背景不再加深、關閉鈕改成返回
+function Modal({ onClose, children, className = '', depth = 0 }) {
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className={`sheet detail-sheet ${className}`} onClick={(e) => e.stopPropagation()}>{children}</div>
+    <div className={`sheet-backdrop ${depth ? 'nested' : ''}`} onClick={onClose}>
+      <div className={`sheet detail-sheet ${depth ? 'nested' : ''} ${className}`} style={{ '--depth': Math.min(depth, 3) }} onClick={(e) => e.stopPropagation()}>{children}</div>
     </div>
+  );
+}
+
+function CloseBtn({ depth, onClose }) {
+  return depth ? (
+    <button className="icon-btn detail-close back" onClick={onClose} aria-label="返回"><ChevronLeft size={22} strokeWidth={2.8} /></button>
+  ) : (
+    <button className="icon-btn detail-close" onClick={onClose} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
   );
 }
 
@@ -20,7 +29,7 @@ const fmtTime = (t) => {
 };
 
 // ---------------- 分類明細 ----------------
-export function CategoryDetail({ s, categoryId, type, from, to, label, onClose, onOpenRecord }) {
+export function CategoryDetail({ s, categoryId, type, from, to, label, onClose, onOpenRecord, depth = 0 }) {
   const cat = s.catMap[categoryId];
   const inRange = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to), [s.records, from, to]);
   const list = useMemo(() => inRange.filter((r) => r.categoryId === categoryId && r.type === type), [inRange, categoryId, type]);
@@ -50,9 +59,9 @@ export function CategoryDetail({ s, categoryId, type, from, to, label, onClose, 
   const top = Math.max(1, ...bars.map((b) => b.v));
 
   return (
-    <Modal onClose={onClose} className="cat-detail">
+    <Modal onClose={onClose} depth={depth} className="cat-detail">
       <div className="detail-hero" style={{ background: cat?.color || 'var(--soft)' }}>
-        <button className="icon-btn detail-close" onClick={onClose} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
+        <CloseBtn depth={depth} onClose={onClose} />
         <span className="cat-icon lg"><CatGlyph icon={cat?.icon || 'tag'} /></span>
         <div className="detail-hero-text">
           <small>{label} · {type === 'expense' ? '支出' : '收入'}</small>
@@ -87,14 +96,11 @@ export function CategoryDetail({ s, categoryId, type, from, to, label, onClose, 
 }
 
 // ---------------- 單筆紀錄明細 ----------------
-export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate, onOpenCategory }) {
+export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate, depth = 0 }) {
   const r = s.records.find((x) => x.id === record.id) || record; // 編輯後即時更新
   const cat = s.catMap[r.categoryId];
   const members = s.ledger?.memberNames || {};
   const isExp = r.type === 'expense';
-  const monthKey = r.date.slice(0, 7);
-  const sameMonth = s.records.filter((x) => x.categoryId === r.categoryId && x.type === r.type && x.date.startsWith(monthKey));
-  const sameTotal = sameMonth.reduce((a, x) => a + x.amount, 0);
 
   const rows = [
     [CalendarDays, '日期', `${r.date.replace(/-/g, '/')} ${weekday(r.date)}`],
@@ -107,9 +113,9 @@ export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate
   ].filter(Boolean);
 
   return (
-    <Modal onClose={onClose} className="rec-detail">
+    <Modal onClose={onClose} depth={depth} className="rec-detail">
       <div className={`detail-hero ${r.type}`}>
-        <button className="icon-btn detail-close" onClick={onClose} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
+        <CloseBtn depth={depth} onClose={onClose} />
         <span className="cat-icon lg" style={{ background: cat?.color }}><CatGlyph icon={cat?.icon || 'tag'} /></span>
         <div className="detail-hero-text">
           <small>{isExp ? '支出' : '收入'} · {cat?.name || '未分類'}</small>
@@ -127,10 +133,6 @@ export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate
         ))}
       </div>
 
-      <button className="detail-link" onClick={() => onOpenCategory(r)}>
-        <span>{Number(monthKey.slice(5))}月「{cat?.name || '未分類'}」共 {sameMonth.length} 筆，合計 {money(sameTotal)}</span>
-        <ChevronRight size={18} />
-      </button>
 
       <div className="detail-actions">
         <button className="big-btn" onClick={() => onEdit(r)}><Pencil size={18} strokeWidth={2.6} /> 編輯</button>
@@ -142,7 +144,7 @@ export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate
 }
 
 // ---------------- 期間明細（某一天／某個月／自訂區間） ----------------
-export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenRecord, onOpenCategory }) {
+export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenRecord, onOpenCategory, depth = 0 }) {
   const list = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to && (type === 'all' || r.type === type)), [s.records, from, to, type]);
   const exp = list.filter((r) => r.type === 'expense').reduce((a, r) => a + r.amount, 0);
   const inc = list.filter((r) => r.type === 'income').reduce((a, r) => a + r.amount, 0);
@@ -158,9 +160,9 @@ export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenR
   const net = inc - exp;
 
   return (
-    <Modal onClose={onClose} className="range-detail">
+    <Modal onClose={onClose} depth={depth} className="range-detail">
       <div className={`detail-hero ${heroClass}`}>
-        <button className="icon-btn detail-close" onClick={onClose} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
+        <CloseBtn depth={depth} onClose={onClose} />
         <span className="cat-icon lg range-ico"><CalendarDays size="1em" /></span>
         <div className="detail-hero-text">
           <small>{typeLabel}明細{single ? ` · ${weekday(from)}` : ''}</small>
@@ -180,8 +182,8 @@ export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenR
       {cats.length > 0 && (
         <div className="range-cats">
           {cats.map((c) => (
-            <button key={c.type + c.id} className="import-cat" onClick={() => onOpenCategory({ categoryId: c.id, type: c.type, from, to, label })}>
-              <span className="cat-icon sm" style={{ background: c.cat?.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
+            <button key={c.type + c.id} className="cat-chip" onClick={() => onOpenCategory({ categoryId: c.id, type: c.type, from, to, label })}>
+              <span className="chip-dot" style={{ background: c.cat?.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
               {c.cat?.name || '未分類'}<small className={c.type === 'expense' ? 'neg' : 'pos'}>{c.type === 'expense' ? '-' : '+'}{fmt(c.value)}</small>
             </button>
           ))}

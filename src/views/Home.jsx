@@ -5,7 +5,7 @@ import CalendarView from './CalendarView.jsx';
 import { fmt, money, sumBy, signed, todayKey } from '../lib/utils.js';
 import { CatGlyph } from '../lib/icons.jsx';
 import { useDetail } from '../lib/detailContext.js';
-import { ChevronLeft, ChevronRight, Menu, CalendarDays, Coins, ArrowLeftRight, Eye, EyeOff, Target, List } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu, CalendarDays, ArrowLeftRight, Eye, EyeOff, Target, List } from 'lucide-react';
 
 export function periodRecords(records, p) {
   const prefix = p.mode === 'year' ? `${p.y}` : `${p.y}-${String(p.m).padStart(2, '0')}`;
@@ -86,7 +86,6 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
           <Donut size={118} className="side" data={expCats.length ? expCats : []} onClick={() => onReport('expense')} onSlice={sliceCat('expense')} />
           <Donut size={208} className="main" thickness={0.3} data={[{ value: exp, color: 'var(--exp)', label: `${unit}支出`, kind: 'expense' }, { value: inc, color: 'var(--inc)', label: `${unit}收入`, kind: 'income' }]} offset={0} onSlice={(d) => openType(d.kind)}>
             <button className="center-btn" onClick={toggleTotal}>
-              <span className="coin"><Coins size={26} strokeWidth={2.4} /></span>
               <small>{showTotal ? '總結餘' : `${unit}結餘`} <ArrowLeftRight size="0.95em" className="inline-ico" /></small>
               <b className={bal < 0 ? 'neg' : ''}>{hide ? '****' : signed(bal)}</b>
             </button>

@@ -452,8 +452,8 @@ function DataPanel({ s, toast }) {
                 <p className="label">會新增 {plan.newCategories.length} 個分類</p>
                 <div className="import-cats">
                   {plan.newCategories.map((c) => (
-                    <span key={c.type + c.name} className="import-cat">
-                      <span className="cat-icon sm" style={{ background: c.color }}><CatGlyph icon={c.icon} /></span>
+                    <span key={c.type + c.name} className="cat-chip">
+                      <span className="chip-dot" style={{ background: c.color }}><CatGlyph icon={c.icon} /></span>
                       {c.name}<small className={c.type === 'expense' ? 'neg' : 'pos'}>{c.type === 'expense' ? '支' : '收'} {c.count}</small>
                     </span>
                   ))}

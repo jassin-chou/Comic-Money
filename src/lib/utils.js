@@ -1,3 +1,4 @@
+import { themedFaviconHref } from '../components/Logo.jsx';
 // ---------- 日期 ----------
 export const pad = (n) => String(n).padStart(2, '0');
 export const toKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -139,8 +140,11 @@ export function applyTheme(key, custom) {
   const t = key === 'custom' ? buildCustomTheme(custom) : THEMES[key] || THEMES.candy;
   const r = document.documentElement.style;
   Object.entries(t).forEach(([k, v]) => typeof v === 'string' && k !== 'name' && r.setProperty(`--${k}`, v));
-  r.setProperty('--line', t.dark ? '#0E0F18' : '#1F1F1F');
+  const line = t.dark ? '#0E0F18' : '#1F1F1F';
+  r.setProperty('--line', line);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', t.bg);
+  const icon = document.querySelector('link[rel=icon]');
+  if (icon) icon.href = themedFaviconHref(t, line);
 }
 
 // ---------- 字體 ----------

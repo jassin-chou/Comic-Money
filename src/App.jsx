@@ -11,6 +11,7 @@ import Settings from './views/Settings.jsx';
 import RecordForm from './components/RecordForm.jsx';
 import { CategoryDetail, RecordDetail, RangeDetail } from './components/DetailModals.jsx';
 import { DetailContext } from './lib/detailContext.js';
+import Logo from './components/Logo.jsx';
 
 export default function App() {
   const s = useStore();
@@ -148,8 +149,8 @@ export default function App() {
     <div className={`app ${isDesktop ? 'desktop' : 'mobile'}`}>
       <aside className="side-nav">
         <div className="brand">
-          <img src="./icon.svg" alt="" />
-          <div><b>漫畫記帳</b><small>Comic Money</small></div>
+          <Logo size={46} />
+          <div><b>天天記帳</b><small>Daily Money</small></div>
         </div>
         <button className="side-add" onClick={() => setForm({ type: 'expense', date: defaultDate(period) })}><Plus size="1.2em" strokeWidth={3} /> 記一筆</button>
         <nav>
@@ -195,7 +196,7 @@ export default function App() {
         <div className="sheet-backdrop left" onClick={() => setDrawer(false)}>
           <aside className="drawer" onClick={(e) => e.stopPropagation()}>
             <div className="drawer-head">
-              <img className="logo" src="./icon.svg" alt="" />
+              <Logo size={42} className="logo" />
               <div><b>{s.ledger.name}</b><br /><small>{s.user.name}</small></div>
             </div>
             {[
@@ -217,17 +218,13 @@ export default function App() {
       )}
 
       {modals.map((m, i) => (m.kind === 'category' ? (
-        <CategoryDetail key={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} />
+        <CategoryDetail key={i} depth={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} />
       ) : m.kind === 'range' ? (
-        <RangeDetail key={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} onOpenCategory={openCategory} />
+        <RangeDetail key={i} depth={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} onOpenCategory={openCategory} />
       ) : (
-        <RecordDetail key={i} s={s} record={m.record} onClose={popModal}
+        <RecordDetail key={i} depth={i} s={s} record={m.record} onClose={popModal}
           onEdit={(r) => setForm(r)} onDelete={deleteRecord}
-          onDuplicate={(r) => setForm({ type: r.type, categoryId: r.categoryId, amount: r.amount, note: r.note, date: todayKey() })}
-          onOpenCategory={(r) => {
-            const ym = r.date.slice(0, 7), [y, mo] = ym.split('-').map(Number);
-            openCategory({ categoryId: r.categoryId, type: r.type, from: `${ym}-01`, to: `${ym}-${new Date(y, mo, 0).getDate()}`, label: `${y}年${mo}月` });
-          }} />
+          onDuplicate={(r) => setForm({ type: r.type, categoryId: r.categoryId, amount: r.amount, note: r.note, date: todayKey() })} />
       )))}
 
       {form && (
@@ -246,7 +243,7 @@ export default function App() {
             <ol>
               <li>點 Safari 下方的「分享」按鈕</li>
               <li>選「加入主畫面」→ 新增</li>
-              <li>之後從主畫面的漫畫記帳圖示打開，就沒有網址列，跟 App 一樣</li>
+              <li>之後從主畫面的天天記帳圖示打開，就沒有網址列，跟 App 一樣</li>
             </ol>
             <button className="big-btn" onClick={() => setFsHelp(false)}>知道了</button>
           </div>
@@ -276,13 +273,13 @@ const NavBtn = ({ on, onClick, icon, label }) => (
 );
 
 function Splash({ text = '載入中…' }) {
-  return <div className="splash"><img className="splash-coin" src="./icon.svg" alt="" /><p>{text}</p></div>;
+  return <div className="splash"><Logo size={80} className="splash-coin" /><p>{text}</p></div>;
 }
 
 function Login({ onLogin, toastMsg }) {
   return (
     <div className="login">
-      <div className="login-badge">簡單記帳</div>
+      <div className="login-badge"><Logo size={30} /> 天天記帳 Daily Money</div>
       <h1 className="comic-title">繽紛色彩<br />輕鬆記帳</h1>
       <div className="login-donuts"><span style={{ background: 'var(--exp)' }}><Wallet size={34} /></span><span style={{ background: 'var(--accent)' }}><Coins size={34} /></span><span style={{ background: 'var(--inc)' }}><PiggyBank size={34} /></span></div>
       <button className="big-btn google" onClick={onLogin}>

@@ -1,7 +1,7 @@
 {
-  "name": "comic-money",
+  "name": "daily-money",
   "version": "1.0.0",
-  "description": "美漫風格記帳網頁（React + Firebase）",
+  "description": "天天記帳 Daily Money：美漫風格記帳網頁（React + Firebase）",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -667,3 +667,28 @@ button.trend-col:hover { background: var(--soft); }
 .check-row input { width: 18px; height: 18px; }
 .custom-actions .big-btn { width: 100%; margin: 8px 0 0; }
 .theme-grid + .section-title { margin-top: 18px; }
+
+/* ---------- 分類標籤（期間明細、匯入預覽） ---------- */
+.cat-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px 3px 3px; border: 2px solid var(--line); border-radius: 999px;
+  background: var(--paper); font-weight: 700; font-size: 0.875rem; color: var(--ink);
+}
+button.cat-chip { cursor: pointer; }
+button.cat-chip:hover { box-shadow: 2px 2px 0 var(--line); }
+.cat-chip small { font-size: 0.75rem; font-weight: 900; }
+.chip-dot { width: 1.75em; height: 1.75em; border-radius: 50%; display: grid; place-items: center; color: #1f1f1f; flex-shrink: 0; }
+.chip-dot svg { width: 1em; height: 1em; }
+
+/* ---------- 第二層以後的彈跳視窗 ---------- */
+.sheet-backdrop.nested { background: rgba(0, 0, 0, .14); }
+.detail-sheet.nested { width: calc(100% - var(--depth) * 28px); max-height: calc(94vh - var(--depth) * 7vh); box-shadow: 0 -4px 0 var(--line); }
+.detail-close.back { background: var(--accent); }
+@media (min-width: 1024px) {
+  .detail-sheet.nested { max-width: calc(600px - var(--depth) * 70px); max-height: calc(100vh - 48px - var(--depth) * 60px); box-shadow: 6px 6px 0 var(--line); }
+}
+
+/* ---------- Logo ---------- */
+.logo-svg { display: block; flex-shrink: 0; }
+.login-badge { display: inline-flex; align-items: center; gap: 8px; }
+.detail-actions .big-btn { white-space: nowrap; gap: 4px; }
+@media (max-width: 420px) { .detail-actions .big-btn { font-size: 0.8125rem; padding: 10px 4px; } .detail-actions .big-btn svg { width: 16px; height: 16px; } }

@@ -1,4 +1,4 @@
-# 💰 漫畫記帳 Comic Money
+# 天天記帳 Daily Money
 
 仿「簡單記帳 SMoney」美漫風格的個人記帳網頁：粗黑框、鮮豔色塊、甜甜圈圖，React + Vite 前端，Firebase（Google 登入 + Firestore）雲端同步，可部署到 GitHub Pages 或 Vercel。
 
