@@ -1,15 +1,83 @@
 // 彈跳視窗：分類明細、單筆紀錄明細
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import RecordList from './RecordList.jsx';
 import { CatGlyph } from '../lib/icons.jsx';
-import { fmt, money, weekday, parseKey, addDays } from '../lib/utils.js';
-import { X, Pencil, Trash2, CopyPlus, CalendarDays, Tag, StickyNote, User, Repeat, Clock, FileInput, ChevronLeft } from 'lucide-react';
+import { fmt, money, weekday, parseKey, addDays, daysInMonth, todayKey } from '../lib/utils.js';
+import { X, Pencil, Trash2, CopyPlus, CalendarDays, Tag, StickyNote, User, Repeat, Clock, FileInput, ChevronLeft, ChevronRight } from 'lucide-react';
+
+// ---------------- 前後切換（日／月／年） ----------------
+const pad2 = (n) => String(n).padStart(2, '0');
+function rangeKind(from, to) {
+  if (from === to) return 'day';
+  const [y, m] = from.split('-').map(Number);
+  if (from.endsWith('-01') && to === `${y}-${pad2(m)}-${daysInMonth(y, m)}`) return 'month';
+  if (from.endsWith('-01-01') && to === `${y}-12-31`) return 'year';
+  return null;
+}
+function shiftRange(from, kind, n) {
+  if (kind === 'day') {
+    const d = addDays(from, n);
+    return { from: d, to: d, label: `${d.replace(/-/g, '/')} ${weekday(d)}`, short: `${Number(d.slice(5, 7))}/${Number(d.slice(8))}` };
+  }
+  const [y, m] = from.split('-').map(Number);
+  if (kind === 'month') {
+    const idx = y * 12 + (m - 1) + n, yy = Math.floor(idx / 12), mm = (idx % 12) + 1;
+    return { from: `${yy}-${pad2(mm)}-01`, to: `${yy}-${pad2(mm)}-${daysInMonth(yy, mm)}`, label: `${yy}年${mm}月`, short: `${mm}月` };
+  }
+  const yy = y + n;
+  return { from: `${yy}-01-01`, to: `${yy}-12-31`, label: `${yy}年`, short: `${yy}年` };
+}
+
+// 回傳目前顯示的區間，與切換用的 prev / next；可用 ← → 鍵與左右滑動
+function useShiftableRange({ from, to, label, isTop }) {
+  const kind = rangeKind(from, to);
+  const [n, setN] = useState(0);
+  const cur = kind && n ? shiftRange(from, kind, n) : { from, to, label };
+  const prev = kind ? shiftRange(from, kind, n - 1) : null;
+  const next = kind ? shiftRange(from, kind, n + 1) : null;
+  useEffect(() => {
+    if (!kind || !isTop) return;
+    const h = (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'ArrowLeft') setN((x) => x - 1);
+      if (e.key === 'ArrowRight') setN((x) => x + 1);
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [kind, isTop]);
+  const touch = useRef(null);
+  const swipe = kind ? {
+    onTouchStart: (e) => { touch.current = [e.touches[0].clientX, e.touches[0].clientY]; },
+    onTouchEnd: (e) => {
+      if (!touch.current) return;
+      const dx = e.changedTouches[0].clientX - touch.current[0], dy = e.changedTouches[0].clientY - touch.current[1];
+      touch.current = null;
+      if (Math.abs(dx) > 60 && Math.abs(dy) < 50) setN((x) => x + (dx < 0 ? 1 : -1));
+    },
+  } : {};
+  const unit = { day: '天', month: '個月', year: '年' }[kind];
+  return { ...cur, kind, prev, next, unit, shifted: n !== 0, go: (d) => setN((x) => x + d), reset: () => setN(0), swipe };
+}
+
+function RangeNav({ r }) {
+  if (!r.kind) return null;
+  const isToday = r.kind === 'day' && r.from === todayKey();
+  return (
+    <div className="range-nav">
+      <button onClick={() => r.go(-1)} aria-label={`上一${r.unit}`}><ChevronLeft size={18} strokeWidth={2.8} />{r.prev.short}</button>
+      <span className="range-nav-mid">
+        {r.shifted ? <button className="link" onClick={r.reset}>回到原本</button> : <small>{isToday ? '今天' : `← → 切換${r.kind === 'day' ? '日期' : r.kind === 'month' ? '月份' : '年份'}`}</small>}
+      </span>
+      <button onClick={() => r.go(1)} aria-label={`下一${r.unit}`}>{r.next.short}<ChevronRight size={18} strokeWidth={2.8} /></button>
+    </div>
+  );
+}
 
 // 第二層以後的視窗：較窄、背景不再加深、關閉鈕改成返回
-function Modal({ onClose, children, className = '', depth = 0 }) {
+function Modal({ onClose, children, className = '', depth = 0, swipe = {} }) {
   return (
     <div className={`sheet-backdrop ${depth ? 'nested' : ''}`} onClick={onClose}>
-      <div className={`sheet detail-sheet ${depth ? 'nested' : ''} ${className}`} style={{ '--depth': Math.min(depth, 3) }} onClick={(e) => e.stopPropagation()}>{children}</div>
+      <div className={`sheet detail-sheet ${depth ? 'nested' : ''} ${className}`} style={{ '--depth': Math.min(depth, 3) }} onClick={(e) => e.stopPropagation()} {...swipe}>{children}</div>
     </div>
   );
 }
@@ -29,7 +97,9 @@ const fmtTime = (t) => {
 };
 
 // ---------------- 分類明細 ----------------
-export function CategoryDetail({ s, categoryId, type, from, to, label, onClose, onOpenRecord, depth = 0 }) {
+export function CategoryDetail({ s, categoryId, type, from: from0, to: to0, label: label0, onClose, onOpenRecord, depth = 0, isTop = true }) {
+  const rng = useShiftableRange({ from: from0, to: to0, label: label0, isTop });
+  const { from, to, label } = rng;
   const cat = s.catMap[categoryId];
   const inRange = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to), [s.records, from, to]);
   const list = useMemo(() => inRange.filter((r) => r.categoryId === categoryId && r.type === type), [inRange, categoryId, type]);
@@ -59,7 +129,7 @@ export function CategoryDetail({ s, categoryId, type, from, to, label, onClose, 
   const top = Math.max(1, ...bars.map((b) => b.v));
 
   return (
-    <Modal onClose={onClose} depth={depth} className="cat-detail">
+    <Modal onClose={onClose} depth={depth} className="cat-detail" swipe={rng.swipe}>
       <div className="detail-hero" style={{ background: cat?.color || 'var(--soft)' }}>
         <CloseBtn depth={depth} onClose={onClose} />
         <span className="cat-icon lg"><CatGlyph icon={cat?.icon || 'tag'} /></span>
@@ -69,6 +139,7 @@ export function CategoryDetail({ s, categoryId, type, from, to, label, onClose, 
         </div>
         <div className="detail-hero-amt">{type === 'expense' ? '-' : ''}{money(total)}</div>
       </div>
+      <RangeNav r={rng} />
 
       <div className="detail-stats">
         <div><small>筆數</small><b>{list.length}</b></div>
@@ -144,7 +215,9 @@ export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate
 }
 
 // ---------------- 期間明細（某一天／某個月／自訂區間） ----------------
-export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenRecord, onOpenCategory, depth = 0 }) {
+export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'all', onClose, onOpenRecord, onOpenCategory, depth = 0, isTop = true }) {
+  const rng = useShiftableRange({ from: from0, to: to0, label: label0, isTop });
+  const { from, to, label } = rng;
   const list = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to && (type === 'all' || r.type === type)), [s.records, from, to, type]);
   const exp = list.filter((r) => r.type === 'expense').reduce((a, r) => a + r.amount, 0);
   const inc = list.filter((r) => r.type === 'income').reduce((a, r) => a + r.amount, 0);
@@ -160,7 +233,7 @@ export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenR
   const net = inc - exp;
 
   return (
-    <Modal onClose={onClose} depth={depth} className="range-detail">
+    <Modal onClose={onClose} depth={depth} className="range-detail" swipe={rng.swipe}>
       <div className={`detail-hero ${heroClass}`}>
         <CloseBtn depth={depth} onClose={onClose} />
         <span className="cat-icon lg range-ico"><CalendarDays size="1em" /></span>
@@ -172,6 +245,7 @@ export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenR
           {type === 'expense' ? `-${money(exp)}` : type === 'income' ? money(inc) : `${net < 0 ? '$-' : '$'}${fmt(Math.abs(net))}`}
         </div>
       </div>
+      <RangeNav r={rng} />
 
       <div className="detail-stats three">
         <div className="exp"><small>支出</small><b>{money(exp)}</b></div>
@@ -191,7 +265,7 @@ export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenR
       )}
 
       <div className="detail-list">
-        <RecordList records={list} catMap={s.catMap} onEdit={onOpenRecord} members={s.ledger?.memberNames} dayClickable={!single} empty="這段期間沒有紀錄" />
+        <RecordList records={list} catMap={s.catMap} onEdit={onOpenRecord} members={s.ledger?.memberNames} dayClickable={!single} hideDayHeader={single} empty={single ? "這天沒有紀錄" : "這段期間沒有紀錄"} />
       </div>
     </Modal>
   );

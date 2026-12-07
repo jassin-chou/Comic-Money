@@ -218,9 +218,9 @@ export default function App() {
       )}
 
       {modals.map((m, i) => (m.kind === 'category' ? (
-        <CategoryDetail key={i} depth={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} />
+        <CategoryDetail key={i} depth={i} isTop={i === modals.length - 1 && !form} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} />
       ) : m.kind === 'range' ? (
-        <RangeDetail key={i} depth={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} onOpenCategory={openCategory} />
+        <RangeDetail key={i} depth={i} isTop={i === modals.length - 1 && !form} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} onOpenCategory={openCategory} />
       ) : (
         <RecordDetail key={i} depth={i} s={s} record={m.record} onClose={popModal}
           onEdit={(r) => setForm(r)} onDelete={deleteRecord}

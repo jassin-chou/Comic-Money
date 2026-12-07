@@ -191,20 +191,11 @@ input, select { font: inherit; color: var(--ink); }
 
 /* ---------- 日曆 ---------- */
 .calendar-wrap { padding: 0 0 8px; }
-.streak-card { display: flex; gap: 10px; margin: 4px 16px 12px; }
-.streak-card > div {
-  flex: 1; border: var(--bw) solid var(--line); border-radius: 14px; padding: 8px 12px; background: var(--accent);
-  display: flex; flex-direction: column; box-shadow: var(--shadow);
-}
-.streak-card > div + div { background: var(--inc); }
-.streak-card .big { font-size: 1.375rem; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; }
-.streak-card small { font-size: 0.75rem; font-weight: 700; }
 .card { border: var(--bw) solid var(--line); border-radius: var(--r); background: var(--paper); padding: 14px; margin: 0 16px 14px; }
 .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 10px 8px; }
 .cal-w { text-align: center; font-size: 0.75rem; font-weight: 900; padding-bottom: 4px; }
 .cal-d { min-height: 56px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; padding: 4px 0; border: 2px solid transparent; font-size: 0.625rem; line-height: 1.25; }
 .cal-d .n { font-size: 0.875rem; font-weight: 900; position: relative; }
-.cal-d .stamp { position: absolute; top: -4px; right: -12px; font-size: 0.5625rem; font-style: normal; background: var(--accent); border: 1.5px solid var(--line); border-radius: 50%; width: 14px; height: 14px; display: grid; place-items: center; }
 .cal-d .amt { display: block; margin-top: 2px; padding: 0 5px; border-radius: 6px; font-weight: 900; font-size: 0.6875rem; line-height: 1.5; color: var(--paper); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .cal-d .amt.e { background: var(--expInk); }
 .cal-d .amt.i { background: var(--incInk); }
@@ -425,7 +416,6 @@ input, select { font: inherit; color: var(--ink); }
   .home-right .day-list { padding: 0; }
   .home-right .empty-card { margin: 0; }
   .home-right .calendar-wrap { padding: 0; }
-  .home-right .streak-card { margin: 0 0 14px; }
   .home-right .card { margin: 0 0 14px; }
   .home-right .cal-d { min-height: 74px; font-size: 0.75rem; }
   .home-right .cal-d .n { font-size: 1rem; }
@@ -503,7 +493,6 @@ input, select { font: inherit; color: var(--ink); }
 .period-nav button { display: grid; place-items: center; }
 .chev { display: grid; place-items: center; }
 .ledger-row svg { flex-shrink: 0; }
-.cal-d .stamp svg { display: block; }
 .search-input { display: flex; align-items: center; gap: 8px; border: var(--bw) solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--paper); }
 .search-input input { border: none !important; padding: 10px 0 !important; box-shadow: none !important; }
 .theme-card b { display: inline-flex; align-items: center; gap: 4px; }
@@ -717,3 +706,17 @@ button.cat-chip:hover { box-shadow: 2px 2px 0 var(--line); }
 .palette-chip { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); box-shadow: 2px 2px 0 var(--line); }
 .palette-chip:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--line); }
 @media (max-width: 420px) { .custom-fields { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- 明細視窗：前後切換 ---------- */
+.range-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 12px; }
+.range-nav > button {
+  display: inline-flex; align-items: center; gap: 2px; padding: 6px 12px 6px 8px; border: 2px solid var(--line); border-radius: 999px;
+  background: var(--paper); font-weight: 900; font-size: 0.875rem; box-shadow: 2px 2px 0 var(--line); white-space: nowrap;
+}
+.range-nav > button:last-child { padding: 6px 8px 6px 12px; }
+.range-nav > button:hover { background: var(--accent); }
+.range-nav > button:active { transform: translate(2px, 2px); box-shadow: none; }
+.range-nav-mid { flex: 1; text-align: center; font-size: 0.75rem; font-weight: 700; opacity: .7; }
+.range-nav-mid .link { margin: 0; font-size: 0.8125rem; }
+.range-detail .detail-list .day-card > .rec-item:first-child { border-top: none; }
+@media (max-width: 1023px) { .range-nav-mid small { display: none; } }

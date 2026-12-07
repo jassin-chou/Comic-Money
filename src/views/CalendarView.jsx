@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import RecordList from '../components/RecordList.jsx';
-import { addDays, daysInMonth, fmt, pad, todayKey, WEEK } from '../lib/utils.js';
-import { Flame, BookCheck, Check } from 'lucide-react';
+import { daysInMonth, fmt, pad, todayKey, WEEK } from '../lib/utils.js';
 import { useDetail } from '../lib/detailContext.js';
 
 export default function CalendarView({ s, period, onEdit }) {
@@ -21,12 +20,6 @@ export default function CalendarView({ s, period, onEdit }) {
     return map;
   }, [s.records]);
 
-  // 連續記帳天數（今天還沒記的話，從昨天往回算）
-  const streak = useMemo(() => {
-    let k = byDay[today] ? today : addDays(today, -1), n = 0;
-    while (byDay[k] && n < 3650) { n++; k = addDays(k, -1); }
-    return n;
-  }, [byDay, today]);
 
   const { openRange } = useDetail();
   const pickDay = (k) => {
@@ -35,16 +28,11 @@ export default function CalendarView({ s, period, onEdit }) {
   };
   const dim = daysInMonth(y, m);
   const first = new Date(y, m - 1, 1).getDay();
-  const recordedDays = Array.from({ length: dim }, (_, i) => `${ym}-${pad(i + 1)}`).filter((k) => byDay[k]).length;
   const cells = [...Array(first).fill(null), ...Array.from({ length: dim }, (_, i) => `${ym}-${pad(i + 1)}`)];
   const dayList = s.records.filter((r) => r.date === selected);
 
   return (
     <div className="calendar-wrap">
-      <div className="streak-card">
-        <div><span className="big"><Flame size="1em" strokeWidth={2.6} /> {streak}</span><small>連續記帳天數</small></div>
-        <div><span className="big"><BookCheck size="1em" strokeWidth={2.6} /> {recordedDays}</span><small>本月記帳天數</small></div>
-      </div>
       <div className="calendar card">
         {WEEK.map((w) => <div key={w} className="cal-w">{w}</div>)}
         {cells.map((k, i) => {
@@ -52,7 +40,7 @@ export default function CalendarView({ s, period, onEdit }) {
           const d = byDay[k];
           return (
             <button key={k} className={`cal-d ${k === selected ? 'sel' : ''} ${k === today ? 'today' : ''} ${d ? 'has' : ''} ${k > today ? 'future' : ''}`} onClick={() => pickDay(k)}>
-              <span className="n">{Number(k.slice(8))}{d && k <= today ? <i className="stamp"><Check size={9} strokeWidth={4} /></i> : null}</span>
+              <span className="n">{Number(k.slice(8))}</span>
               {d?.exp ? <span className="amt e">-{short(d.exp)}</span> : null}
               {d?.inc ? <span className="amt i">+{short(d.inc)}</span> : null}
             </button>
