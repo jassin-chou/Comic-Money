@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { THEMES, SWATCHES, FONT_SIZES, FONT_FAMILIES, money, sha256, toCSV, todayKey, fmt } from '../lib/utils.js';
+import { THEMES, buildCustomTheme, SWATCHES, FONT_SIZES, FONT_FAMILIES, money, sha256, toCSV, todayKey, fmt } from '../lib/utils.js';
 import { CatGlyph, ICON_GROUPS } from '../lib/icons.jsx';
 import { parseImport, planImport } from '../lib/importer.js';
+import { useDetail } from '../lib/detailContext.js';
 import {
   Palette, Tags, Repeat, Target, Users, Lock, BellRing, FileDown, CircleUser, ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
   Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus, Maximize, Minimize,
@@ -19,7 +20,7 @@ const SECTIONS = [
   ['account', CircleUser, '帳號'],
 ];
 
-export default function Settings({ s, section, setSection, theme, setTheme, font, setFont, toast, isDesktop, fs, onFullscreen }) {
+export default function Settings({ s, section, setSection, theme, setTheme, customTheme, setCustomTheme, font, setFont, toast, isDesktop, fs, onFullscreen }) {
   const current = section || (isDesktop ? 'theme' : null);
   const menu = (
     <div className="settings-menu">
@@ -43,14 +44,14 @@ export default function Settings({ s, section, setSection, theme, setTheme, font
         {!isDesktop && <button className="icon-btn" onClick={() => setSection(null)} aria-label="返回"><ChevronLeft size={22} strokeWidth={2.6} /></button>}
         <h1 className="page-title">{title}</h1>
       </div>
-      <Comp key={current} s={s} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} fs={fs} onFullscreen={onFullscreen} />
+      <Comp key={current} s={s} theme={theme} setTheme={setTheme} customTheme={customTheme} setCustomTheme={setCustomTheme} font={font} setFont={setFont} toast={toast} fs={fs} onFullscreen={onFullscreen} />
     </div>
   );
   return <div className="page settings-page">{isDesktop && menu}{panel}</div>;
 }
 
 // ---------------- 主題 ----------------
-function ThemePanel({ theme, setTheme, font, setFont, fs, onFullscreen }) {
+function ThemePanel({ theme, setTheme, customTheme, setCustomTheme, font, setFont, fs, onFullscreen }) {
   return (
     <>
     <div className="card fs-card">
@@ -81,18 +82,61 @@ function ThemePanel({ theme, setTheme, font, setFont, fs, onFullscreen }) {
         ))}
       </div>
     </div>
-    <h3 className="section-title">主題配色</h3>
+    <h3 className="section-title">繽紛配色</h3>
+    <ThemeGrid list={Object.entries(THEMES).filter(([, t]) => !t.muted)} theme={theme} setTheme={setTheme} />
+    <h3 className="section-title">素色配色</h3>
+    <ThemeGrid list={Object.entries(THEMES).filter(([, t]) => t.muted)} theme={theme} setTheme={setTheme} />
+    <h3 className="section-title">自訂配色</h3>
+    <CustomThemeEditor value={customTheme} active={theme === 'custom'} onSave={setCustomTheme} />
+    </>
+  );
+}
+
+function ThemeGrid({ list, theme, setTheme }) {
+  return (
     <div className="theme-grid">
-      {Object.entries(THEMES).map(([k, t]) => (
+      {list.map(([k, t]) => (
         <button key={k} className={`theme-card ${theme === k ? 'on' : ''}`} onClick={() => setTheme(k)} style={{ background: t.bg }}>
           <span className="theme-preview" style={{ background: t.paper }}>
             <i style={{ background: t.exp }} /><i style={{ background: t.inc }} /><i style={{ background: t.accent }} />
           </span>
-          <b style={{ color: k === 'night' ? '#fff' : '#1f1f1f' }}>{t.name}{theme === k && <Check size={16} strokeWidth={3.2} className="inline-ico" />}</b>
+          <b style={{ color: t.dark ? '#fff' : '#1f1f1f' }}>{t.name}{theme === k && <Check size={16} strokeWidth={3.2} className="inline-ico" />}</b>
         </button>
       ))}
     </div>
-    </>
+  );
+}
+
+const CUSTOM_FIELDS = [['bg', '背景'], ['exp', '支出'], ['inc', '收入'], ['accent', '強調色']];
+
+function CustomThemeEditor({ value, active, onSave }) {
+  const [v, setV] = useState(value);
+  const t = buildCustomTheme(v);
+  const changed = JSON.stringify(v) !== JSON.stringify(value);
+  return (
+    <div className={`card custom-theme ${active ? 'active' : ''}`}>
+      <div className="custom-preview" style={{ background: t.bg, borderColor: t.dark ? '#0E0F18' : '#1F1F1F' }}>
+        <div className="custom-mini" style={{ background: t.paper, color: t.ink }}>
+          <span className="cm-row"><b>月支出</b><b style={{ color: t.expInk }}>$-1,234</b></span>
+          <span className="cm-row"><b>月收入</b><b style={{ color: t.incInk }}>$5,678</b></span>
+          <span className="cm-chips"><i style={{ background: t.exp }}>支出</i><i style={{ background: t.inc }}>收入</i><i style={{ background: t.accent }}>按鈕</i></span>
+        </div>
+      </div>
+      <div className="custom-fields">
+        {CUSTOM_FIELDS.map(([k, label]) => (
+          <label key={k} className="custom-field">
+            <span className="custom-swatch" style={{ background: v[k] }}><input type="color" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></span>
+            <small>{label}</small>
+          </label>
+        ))}
+      </div>
+      <label className="check-row">
+        <input type="checkbox" checked={!!v.dark} onChange={(e) => setV({ ...v, dark: e.target.checked })} /> 深色底（卡片用深色、文字用淺色）
+      </label>
+      <div className="custom-actions">
+        <button className="big-btn" onClick={() => onSave(v)}>{active ? (changed ? '套用變更' : '使用中') : '使用自訂配色'}{active && !changed && <Check size={18} strokeWidth={3} />}</button>
+      </div>
+    </div>
   );
 }
 
@@ -101,6 +145,8 @@ function CategoryPanel({ s, toast }) {
   const [type, setType] = useState('expense');
   const [edit, setEdit] = useState(null);
   const list = s.categories.filter((c) => c.type === type);
+  const { openCategory } = useDetail();
+  const thisMonth = () => { const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, mm = String(m).padStart(2, '0'); return { from: `${y}-${mm}-01`, to: `${y}-${mm}-${new Date(y, m, 0).getDate()}`, label: `${y}年${m}月` }; };
   const counts = {};
   s.records.forEach((r) => (counts[r.categoryId] = (counts[r.categoryId] || 0) + 1));
 
@@ -128,8 +174,10 @@ function CategoryPanel({ s, toast }) {
       <div className="card list-card">
         {list.map((c, i) => (
           <div className="row" key={c.id}>
-            <span className="cat-icon" style={{ background: c.color }}><CatGlyph icon={c.icon} /></span>
-            <span className="grow">{c.name} <small className="muted">{counts[c.id] || 0} 筆</small></span>
+            <button className="cat-open" onClick={() => openCategory({ categoryId: c.id, type: c.type, ...thisMonth() })}>
+              <span className="cat-icon" style={{ background: c.color }}><CatGlyph icon={c.icon} /></span>
+              <span className="grow">{c.name} <small className="muted">{counts[c.id] || 0} 筆</small></span>
+            </button>
             <button className="mini" aria-label="上移" onClick={() => move(i, -1)} disabled={i === 0}><ChevronUp size={16} strokeWidth={3} /></button>
             <button className="mini" aria-label="下移" onClick={() => move(i, 1)} disabled={i === list.length - 1}><ChevronDown size={16} strokeWidth={3} /></button>
             <button className="mini" aria-label="編輯" onClick={() => setEdit(c)}><Pencil size={14} strokeWidth={2.6} /></button>

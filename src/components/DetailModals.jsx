@@ -140,3 +140,57 @@ export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate
     </Modal>
   );
 }
+
+// ---------------- 期間明細（某一天／某個月／自訂區間） ----------------
+export function RangeDetail({ s, from, to, label, type = 'all', onClose, onOpenRecord, onOpenCategory }) {
+  const list = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to && (type === 'all' || r.type === type)), [s.records, from, to, type]);
+  const exp = list.filter((r) => r.type === 'expense').reduce((a, r) => a + r.amount, 0);
+  const inc = list.filter((r) => r.type === 'income').reduce((a, r) => a + r.amount, 0);
+  const cats = useMemo(() => {
+    const m = new Map();
+    list.forEach((r) => { const k = `${r.type}|${r.categoryId}`; m.set(k, (m.get(k) || 0) + r.amount); });
+    return [...m.entries()].map(([k, v]) => { const [t, id] = k.split('|'); return { type: t, id, value: v, cat: s.catMap[id] }; })
+      .sort((a, b) => (a.type === b.type ? b.value - a.value : a.type === 'expense' ? -1 : 1));
+  }, [list, s.catMap]);
+  const single = from === to;
+  const heroClass = type === 'income' ? 'income' : type === 'expense' ? 'expense' : 'neutral';
+  const typeLabel = type === 'income' ? '收入' : type === 'expense' ? '支出' : '收支';
+  const net = inc - exp;
+
+  return (
+    <Modal onClose={onClose} className="range-detail">
+      <div className={`detail-hero ${heroClass}`}>
+        <button className="icon-btn detail-close" onClick={onClose} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
+        <span className="cat-icon lg range-ico"><CalendarDays size="1em" /></span>
+        <div className="detail-hero-text">
+          <small>{typeLabel}明細{single ? ` · ${weekday(from)}` : ''}</small>
+          <b>{label}</b>
+        </div>
+        <div className="detail-hero-amt">
+          {type === 'expense' ? `-${money(exp)}` : type === 'income' ? money(inc) : `${net < 0 ? '$-' : '$'}${fmt(Math.abs(net))}`}
+        </div>
+      </div>
+
+      <div className="detail-stats three">
+        <div className="exp"><small>支出</small><b>{money(exp)}</b></div>
+        <div className="inc"><small>收入</small><b>{money(inc)}</b></div>
+        <div><small>筆數</small><b>{list.length}</b></div>
+      </div>
+
+      {cats.length > 0 && (
+        <div className="range-cats">
+          {cats.map((c) => (
+            <button key={c.type + c.id} className="import-cat" onClick={() => onOpenCategory({ categoryId: c.id, type: c.type, from, to, label })}>
+              <span className="cat-icon sm" style={{ background: c.cat?.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
+              {c.cat?.name || '未分類'}<small className={c.type === 'expense' ? 'neg' : 'pos'}>{c.type === 'expense' ? '-' : '+'}{fmt(c.value)}</small>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="detail-list">
+        <RecordList records={list} catMap={s.catMap} onEdit={onOpenRecord} members={s.ledger?.memberNames} dayClickable={!single} empty="這段期間沒有紀錄" />
+      </div>
+    </Modal>
+  );
+}

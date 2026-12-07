@@ -4,6 +4,7 @@ import RecordList from '../components/RecordList.jsx';
 import CalendarView from './CalendarView.jsx';
 import { fmt, money, sumBy, signed, todayKey } from '../lib/utils.js';
 import { CatGlyph } from '../lib/icons.jsx';
+import { useDetail } from '../lib/detailContext.js';
 import { ChevronLeft, ChevronRight, Menu, CalendarDays, Coins, ArrowLeftRight, Eye, EyeOff, Target, List } from 'lucide-react';
 
 export function periodRecords(records, p) {
@@ -22,7 +23,7 @@ export function byCategory(list, type, catMap) {
   const m = new Map();
   list.filter((r) => r.type === type).forEach((r) => m.set(r.categoryId, (m.get(r.categoryId) || 0) + Number(r.amount)));
   return [...m.entries()]
-    .map(([id, value]) => ({ id, value, cat: catMap[id], color: catMap[id]?.color || '#ccc' }))
+    .map(([id, value]) => ({ id, value, cat: catMap[id], color: catMap[id]?.color || '#ccc', label: catMap[id]?.name || '未分類' }))
     .sort((a, b) => b.value - a.value);
 }
 
@@ -38,6 +39,10 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
   const incCats = byCategory(list, 'income', s.catMap);
   const unit = period.mode === 'year' ? '年' : '月';
   const budget = Number(s.ledger?.budget || 0) * (period.mode === 'year' ? 12 : 1);
+  const { openRange, openCategory } = useDetail();
+  const range = periodRange(period);
+  const openType = (type) => openRange({ ...range, type });
+  const sliceCat = (type) => (d) => openCategory({ categoryId: d.id, type, ...range });
 
   const shift = (d) => {
     if (period.mode === 'year') return setPeriod({ ...period, y: period.y + d });
@@ -69,17 +74,17 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
       <div className="home-grid">
       <div className="home-left">
       <section className="summary">
-        <div className="sum-label left">
+        <button className="sum-label left" onClick={() => openType('expense')}>
           <span className="hl exp">{unit}支出</span>
           <b>{hide ? '****' : money(exp)}</b>
-        </div>
-        <div className="sum-label right">
+        </button>
+        <button className="sum-label right" onClick={() => openType('income')}>
           <span className="hl inc">{unit}收入</span>
           <b>{hide ? '****' : money(inc)}</b>
-        </div>
+        </button>
         <div className="donut-row">
-          <Donut size={118} className="side" data={expCats.length ? expCats : []} onClick={() => onReport('expense')} />
-          <Donut size={208} className="main" thickness={0.3} data={[{ value: exp, color: 'var(--exp)' }, { value: inc, color: 'var(--inc)' }]} offset={0}>
+          <Donut size={118} className="side" data={expCats.length ? expCats : []} onClick={() => onReport('expense')} onSlice={sliceCat('expense')} />
+          <Donut size={208} className="main" thickness={0.3} data={[{ value: exp, color: 'var(--exp)', label: `${unit}支出`, kind: 'expense' }, { value: inc, color: 'var(--inc)', label: `${unit}收入`, kind: 'income' }]} offset={0} onSlice={(d) => openType(d.kind)}>
             <button className="center-btn" onClick={toggleTotal}>
               <span className="coin"><Coins size={26} strokeWidth={2.4} /></span>
               <small>{showTotal ? '總結餘' : `${unit}結餘`} <ArrowLeftRight size="0.95em" className="inline-ico" /></small>
@@ -87,16 +92,16 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
             </button>
             <button className="eye" onClick={toggleHide} aria-label="隱藏金額">{hide ? <EyeOff size={16} /> : <Eye size={16} />}</button>
           </Donut>
-          <Donut size={118} className="side" data={incCats.length ? incCats : []} onClick={() => onReport('income')} />
+          <Donut size={118} className="side" data={incCats.length ? incCats : []} onClick={() => onReport('income')} onSlice={sliceCat('income')} />
         </div>
         {budget > 0 && (
-          <div className="budget">
+          <button className="budget" onClick={() => openType('expense')}>
             <div className="budget-text">
               <span><Target size="1.05em" className="inline-ico" /> {unit}預算 {money(budget)}</span>
               <span className={exp > budget ? 'neg' : ''}>{exp > budget ? `超支 ${money(exp - budget)}` : `剩 ${money(budget - exp)}`}</span>
             </div>
             <div className="bar"><i style={{ width: `${Math.min(100, (exp / budget) * 100)}%`, background: exp > budget ? 'var(--expInk)' : exp / budget > 0.8 ? 'var(--accent)' : 'var(--inc)' }} /></div>
-          </div>
+          </button>
         )}
       </section>
       {isDesktop && (
@@ -107,7 +112,7 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
           </div>
           {expCats.length === 0 && <p className="muted">還沒有支出紀錄</p>}
           {expCats.slice(0, 6).map((c) => (
-            <button className="rank-row" key={c.id} onClick={() => onCategory({ categoryId: c.id, type: 'expense', ...periodRange(period) })}>
+            <button className="rank-row" key={c.id} onClick={() => openCategory({ categoryId: c.id, type: 'expense', ...range })}>
               <span className="cat-icon sm" style={{ background: c.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
               <span className="rank-main">
                 <span className="rank-top"><span>{c.cat?.name || '已刪除分類'}</span><span>{((c.value / exp) * 100).toFixed(0)}%</span></span>
@@ -117,9 +122,9 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
             </button>
           ))}
           <div className="mini-stats">
-            <div><small>筆數</small><b>{list.length}</b></div>
-            <div><small>日均支出</small><b>{money(avgDaily(exp, period))}</b></div>
-            <div><small>{unit}結餘</small><b className={inc - exp < 0 ? 'neg' : 'pos'}>{signed(inc - exp)}</b></div>
+            <button onClick={() => openRange(range)}><small>筆數</small><b>{list.length}</b></button>
+            <button onClick={() => openType('expense')}><small>日均支出</small><b>{money(avgDaily(exp, period))}</b></button>
+            <button onClick={() => openRange(range)}><small>{unit}結餘</small><b className={inc - exp < 0 ? 'neg' : 'pos'}>{signed(inc - exp)}</b></button>
           </div>
         </section>
       )}

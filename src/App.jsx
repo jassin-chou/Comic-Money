@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './lib/useStore.js';
-import { applyTheme, applyFont, sha256, todayKey, money, sumBy } from './lib/utils.js';
+import { applyTheme, applyFont, sha256, todayKey, money, sumBy, DEFAULT_CUSTOM } from './lib/utils.js';
 import { House, CalendarDays, ChartPie, Search as SearchIcon, Settings as SettingsIcon, Plus, Tags, Repeat, Target, Palette, Users, FileDown, Lock, Delete, Smile, Coins, PiggyBank, Wallet, ChevronRight, Maximize, Minimize, Smartphone } from 'lucide-react';
 import { useMedia } from './lib/useMedia.js';
 import { useFullscreen } from './lib/useFullscreen.js';
@@ -9,7 +9,8 @@ import Reports from './views/Reports.jsx';
 import Search from './views/Search.jsx';
 import Settings from './views/Settings.jsx';
 import RecordForm from './components/RecordForm.jsx';
-import { CategoryDetail, RecordDetail } from './components/DetailModals.jsx';
+import { CategoryDetail, RecordDetail, RangeDetail } from './components/DetailModals.jsx';
+import { DetailContext } from './lib/detailContext.js';
 
 export default function App() {
   const s = useStore();
@@ -25,6 +26,9 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState('');
   const [locked, setLocked] = useState(() => Boolean(localStorage.getItem('cm-pin')));
   const [theme, setThemeState] = useState(() => localStorage.getItem('cm-theme') || 'candy');
+  const [customTheme, setCustomState] = useState(() => {
+    try { return { ...DEFAULT_CUSTOM, ...JSON.parse(localStorage.getItem('cm-custom-theme') || '{}') }; } catch { return DEFAULT_CUSTOM; }
+  });
   const [font, setFontState] = useState(() => ({ family: localStorage.getItem('cm-font') || 'noto', size: localStorage.getItem('cm-font-size') || 'm' }));
   const hiddenAt = useRef(0);
   const isDesktop = useMedia();
@@ -35,12 +39,21 @@ export default function App() {
   const toast = (m) => { setToastMsg(m); clearTimeout(toast.t); toast.t = setTimeout(() => setToastMsg(''), 2200); };
 
   // 主題（本機快取 + 雲端同步）
-  useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => applyTheme(theme, customTheme), [theme, customTheme]);
   useEffect(() => {
     const t = s.userDoc?.theme;
     if (t && t !== theme) { setThemeState(t); localStorage.setItem('cm-theme', t); }
   }, [s.userDoc?.theme]); // eslint-disable-line
   const setTheme = (t) => { setThemeState(t); localStorage.setItem('cm-theme', t); s.user && s.setPref({ theme: t }); };
+  useEffect(() => {
+    const c = s.userDoc?.customTheme;
+    if (c && JSON.stringify(c) !== JSON.stringify(customTheme)) { setCustomState(c); localStorage.setItem('cm-custom-theme', JSON.stringify(c)); }
+  }, [s.userDoc?.customTheme]); // eslint-disable-line
+  const saveCustomTheme = (c) => {
+    setCustomState(c); localStorage.setItem('cm-custom-theme', JSON.stringify(c));
+    setTheme('custom');
+    s.user && s.setPref({ customTheme: c, theme: 'custom' });
+  };
 
   // 字型與字體大小（本機快取 + 雲端同步）
   useEffect(() => applyFont(font.family, font.size), [font]);
@@ -108,6 +121,8 @@ export default function App() {
 
   const openEdit = (r) => setModals((m) => [...m, { kind: 'record', record: r }]);
   const openCategory = (c) => setModals((m) => [...m, { kind: 'category', ...c }]);
+  const openRange = (c) => setModals((m) => [...m, { kind: 'range', ...c }]);
+  const detailApi = { openRecord: openEdit, openCategory, openRange };
   const popModal = () => setModals((m) => m.slice(0, -1));
   const deleteRecord = async (r) => {
     if (!confirm('刪除這筆紀錄？')) return false;
@@ -129,6 +144,7 @@ export default function App() {
   ];
 
   return (
+    <DetailContext.Provider value={detailApi}>
     <div className={`app ${isDesktop ? 'desktop' : 'mobile'}`}>
       <aside className="side-nav">
         <div className="brand">
@@ -143,8 +159,8 @@ export default function App() {
         </nav>
         <div className="side-month">
           <small>本月（{Number(monthKey.slice(5))}月）</small>
-          <div><span className="hl exp">支出</span><b>{money(sumBy(monthList, 'expense'))}</b></div>
-          <div><span className="hl inc">收入</span><b>{money(sumBy(monthList, 'income'))}</b></div>
+          <button onClick={() => openRange({ ...monthRange(), type: 'expense' })}><span className="hl exp">支出</span><b>{money(sumBy(monthList, 'expense'))}</b></button>
+          <button onClick={() => openRange({ ...monthRange(), type: 'income' })}><span className="hl inc">收入</span><b>{money(sumBy(monthList, 'income'))}</b></button>
         </div>
         <button className={`side-item side-fs ${fs.on ? 'on' : ''}`} onClick={toggleFullscreen}>
           <Ico as={fs.on ? Minimize : Maximize} />{fs.on ? '離開全螢幕' : '全螢幕'}
@@ -164,7 +180,7 @@ export default function App() {
         )}
         {view === 'reports' && <Reports key={reportType} s={s} initialType={reportType} onEdit={openEdit} onCategory={openCategory} isDesktop={isDesktop} />}
         {view === 'search' && <Search s={s} onEdit={openEdit} />}
-        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} font={font} setFont={setFont} toast={toast} isDesktop={isDesktop} fs={fs} onFullscreen={toggleFullscreen} />}
+        {view === 'settings' && <Settings s={s} section={section} setSection={setSection} theme={theme} setTheme={setTheme} customTheme={customTheme} setCustomTheme={saveCustomTheme} font={font} setFont={setFont} toast={toast} isDesktop={isDesktop} fs={fs} onFullscreen={toggleFullscreen} />}
       </main>
 
       <nav className="bottom-nav">
@@ -202,6 +218,8 @@ export default function App() {
 
       {modals.map((m, i) => (m.kind === 'category' ? (
         <CategoryDetail key={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} />
+      ) : m.kind === 'range' ? (
+        <RangeDetail key={i} s={s} {...m} onClose={popModal} onOpenRecord={openEdit} onOpenCategory={openCategory} />
       ) : (
         <RecordDetail key={i} s={s} record={m.record} onClose={popModal}
           onEdit={(r) => setForm(r)} onDelete={deleteRecord}
@@ -236,7 +254,13 @@ export default function App() {
       )}
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </div>
+    </DetailContext.Provider>
   );
+}
+
+function monthRange() {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, mm = String(m).padStart(2, '0');
+  return { from: `${y}-${mm}-01`, to: `${y}-${mm}-${new Date(y, m, 0).getDate()}`, label: `${y}年${m}月` };
 }
 
 function defaultDate(p) {

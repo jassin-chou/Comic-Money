@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import RecordList from '../components/RecordList.jsx';
 import { addDays, daysInMonth, fmt, pad, todayKey, WEEK } from '../lib/utils.js';
 import { Flame, BookCheck, Check } from 'lucide-react';
+import { useDetail } from '../lib/detailContext.js';
 
 export default function CalendarView({ s, period, onEdit }) {
   const today = todayKey();
@@ -27,6 +28,11 @@ export default function CalendarView({ s, period, onEdit }) {
     return n;
   }, [byDay, today]);
 
+  const { openRange } = useDetail();
+  const pickDay = (k) => {
+    setSel(k);
+    if (byDay[k]) openRange({ from: k, to: k, label: `${k.replace(/-/g, '/')} 星期${WEEK[new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8)).getDay()]}` });
+  };
   const dim = daysInMonth(y, m);
   const first = new Date(y, m - 1, 1).getDay();
   const recordedDays = Array.from({ length: dim }, (_, i) => `${ym}-${pad(i + 1)}`).filter((k) => byDay[k]).length;
@@ -45,10 +51,10 @@ export default function CalendarView({ s, period, onEdit }) {
           if (!k) return <div key={'e' + i} />;
           const d = byDay[k];
           return (
-            <button key={k} className={`cal-d ${k === selected ? 'sel' : ''} ${k === today ? 'today' : ''} ${d ? 'has' : ''} ${k > today ? 'future' : ''}`} onClick={() => setSel(k)}>
+            <button key={k} className={`cal-d ${k === selected ? 'sel' : ''} ${k === today ? 'today' : ''} ${d ? 'has' : ''} ${k > today ? 'future' : ''}`} onClick={() => pickDay(k)}>
               <span className="n">{Number(k.slice(8))}{d && k <= today ? <i className="stamp"><Check size={9} strokeWidth={4} /></i> : null}</span>
-              {d?.exp ? <span className="e">-{short(d.exp)}</span> : null}
-              {d?.inc ? <span className="i">+{short(d.inc)}</span> : null}
+              {d?.exp ? <span className="amt e">-{short(d.exp)}</span> : null}
+              {d?.inc ? <span className="amt i">+{short(d.inc)}</span> : null}
             </button>
           );
         })}

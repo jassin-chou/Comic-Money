@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Donut from '../components/Donut.jsx';
 import { byCategory } from './Home.jsx';
 import { CatGlyph } from '../lib/icons.jsx';
+import { useDetail } from '../lib/detailContext.js';
 import { addDays, daysInMonth, fmt, money, pad, parseKey, sumBy, toKey, todayKey, signed } from '../lib/utils.js';
 
 function rangeOf(preset, custom) {
@@ -21,6 +22,8 @@ export default function Reports({ s, initialType = 'expense', onEdit, onCategory
   const [custom, setCustom] = useState([addDays(todayKey(), -29), todayKey()]);
   const [type, setType] = useState(initialType);
   const [from, to] = rangeOf(preset, custom);
+  const { openRange, openCategory } = useDetail();
+  const presetLabel = () => (preset === 'custom' ? `${from.replace(/-/g, '/')}～${to.replace(/-/g, '/')}` : { month: '本月', last: '上月', half: '近半年', year: '今年' }[preset]);
 
   const list = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to), [s.records, from, to]);
   const exp = sumBy(list, 'expense'), inc = sumBy(list, 'income');
@@ -48,6 +51,12 @@ export default function Reports({ s, initialType = 'expense', onEdit, onCategory
     return buckets;
   }, [list, from, to]);
   const max = Math.max(1, ...trend.map((b) => Math.max(b.exp, b.inc)));
+  const openBucket = (b) => {
+    if (b.key.length === 7) {
+      const [y, m] = b.key.split('-').map(Number);
+      openRange({ from: `${b.key}-01`, to: `${b.key}-${daysInMonth(y, m)}`, label: `${y}年${m}月` });
+    } else openRange({ from: b.key, to: b.key, label: b.key.replace(/-/g, '/') });
+  };
   const presets = [['month', '本月'], ['last', '上月'], ['half', '近半年'], ['year', '今年'], ['custom', '自訂']];
 
   return (
@@ -66,9 +75,9 @@ export default function Reports({ s, initialType = 'expense', onEdit, onCategory
       <p className="range-text">{from.replace(/-/g, '/')} ～ {to.replace(/-/g, '/')}</p>
 
       <div className="stat-row">
-        <div className="stat card exp"><small>支出</small><b>{money(exp)}</b></div>
-        <div className="stat card inc"><small>收入</small><b>{money(inc)}</b></div>
-        <div className="stat card"><small>結餘</small><b className={inc - exp < 0 ? 'neg' : ''}>{signed(inc - exp)}</b></div>
+        <button className="stat card exp" onClick={() => openRange({ from, to, label: presetLabel(), type: 'expense' })}><small>支出</small><b>{money(exp)}</b></button>
+        <button className="stat card inc" onClick={() => openRange({ from, to, label: presetLabel(), type: 'income' })}><small>收入</small><b>{money(inc)}</b></button>
+        <button className="stat card" onClick={() => openRange({ from, to, label: presetLabel() })}><small>結餘</small><b className={inc - exp < 0 ? 'neg' : ''}>{signed(inc - exp)}</b></button>
       </div>
 
       <div className="report-layout">
@@ -78,7 +87,7 @@ export default function Reports({ s, initialType = 'expense', onEdit, onCategory
           <button className={type === 'income' ? 'on inc' : ''} onClick={() => setType('income')}>收入分類</button>
         </div>
         <div className="report-donut">
-          <Donut size={220} data={cats} thickness={0.3}>
+          <Donut size={220} data={cats} thickness={0.3} onSlice={(d) => openCategory({ categoryId: d.id, type, from, to, label: presetLabel() })}>
             <small>{type === 'expense' ? '總支出' : '總收入'}</small>
             <b>{money(total)}</b>
           </Donut>
@@ -87,7 +96,7 @@ export default function Reports({ s, initialType = 'expense', onEdit, onCategory
         <div className="rank">
           {cats.map((c) => (
             <div key={c.id}>
-              <button className="rank-row" onClick={() => onCategory({ categoryId: c.id, type, from, to, label: presets.find((x) => x[0] === preset)[1] === '自訂' ? `${from.replace(/-/g, '/')}～${to.replace(/-/g, '/')}` : presets.find((x) => x[0] === preset)[1] })}>
+              <button className="rank-row" onClick={() => openCategory({ categoryId: c.id, type, from, to, label: presetLabel() })}>
                 <span className="cat-icon" style={{ background: c.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
                 <span className="rank-main">
                   <span className="rank-top"><span>{c.cat?.name || '已刪除分類'}</span><span>{((c.value / total) * 100).toFixed(1)}%</span></span>
@@ -104,13 +113,13 @@ export default function Reports({ s, initialType = 'expense', onEdit, onCategory
         <h3 className="card-title">收支趨勢</h3>
         <div className="trend">
           {trend.map((b) => (
-            <div key={b.key} className="trend-col" title={`${b.label} 支出 ${fmt(b.exp)} / 收入 ${fmt(b.inc)}`}>
+            <button key={b.key} className="trend-col" title={`${b.label} 支出 ${fmt(b.exp)} / 收入 ${fmt(b.inc)}`} onClick={() => openBucket(b)}>
               <div className="trend-bars">
                 <i className="e" style={{ height: `${(b.exp / max) * 100}%` }} />
                 <i className="i" style={{ height: `${(b.inc / max) * 100}%` }} />
               </div>
               <span>{trend.length > 20 && Number(b.label) % 5 !== 1 && !b.label.includes('月') ? '' : b.label}</span>
-            </div>
+            </button>
           ))}
         </div>
         <div className="legend"><span><i className="e" />支出</span><span><i className="i" />收入</span></div>
