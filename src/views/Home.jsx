@@ -143,7 +143,7 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
         </div>
       )}
       {homeMode === 'calendar' && period.mode === 'month' ? (
-        <CalendarView s={s} period={period} onEdit={onEdit} />
+        <CalendarView s={s} period={period} setPeriod={setPeriod} onEdit={onEdit} />
       ) : (
         <RecordList records={list} catMap={s.catMap} onEdit={onEdit} members={s.ledger?.memberNames} />
       )}

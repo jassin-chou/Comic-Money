@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react';
-import RecordList from '../components/RecordList.jsx';
-import { daysInMonth, fmt, pad, todayKey, WEEK } from '../lib/utils.js';
-import { useDetail } from '../lib/detailContext.js';
+import { useEffect, useMemo, useState } from 'react';
+import { DayPanel } from '../components/DetailModals.jsx';
+import { addDays, daysInMonth, fmt, pad, todayKey, WEEK } from '../lib/utils.js';
 
-export default function CalendarView({ s, period, onEdit }) {
+export default function CalendarView({ s, period, setPeriod, onEdit }) {
   const today = todayKey();
   const { y, m } = period;
   const ym = `${y}-${pad(m)}`;
@@ -21,15 +20,25 @@ export default function CalendarView({ s, period, onEdit }) {
   }, [s.records]);
 
 
-  const { openRange } = useDetail();
+  // 點日期：右側（手機在下方）顯示當天明細；切到別的月份時月曆跟著換月
   const pickDay = (k) => {
     setSel(k);
-    if (byDay[k]) openRange({ from: k, to: k, label: `${k.replace(/-/g, '/')} 星期${WEEK[new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8)).getDay()]}` });
+    const [yy, mm] = k.split('-').map(Number);
+    if (yy !== y || mm !== m) setPeriod({ ...period, mode: 'month', y: yy, m: mm });
   };
+  useEffect(() => {
+    const h = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (document.documentElement.classList.contains('no-scroll')) return; // 有彈跳視窗時不動作
+      if (e.key === 'ArrowLeft') pickDay(addDays(selected, -1));
+      if (e.key === 'ArrowRight') pickDay(addDays(selected, 1));
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  });
   const dim = daysInMonth(y, m);
   const first = new Date(y, m - 1, 1).getDay();
   const cells = [...Array(first).fill(null), ...Array.from({ length: dim }, (_, i) => `${ym}-${pad(i + 1)}`)];
-  const dayList = s.records.filter((r) => r.date === selected);
 
   return (
     <div className="calendar-wrap">
@@ -47,7 +56,7 @@ export default function CalendarView({ s, period, onEdit }) {
           );
         })}
       </div>
-      <RecordList records={dayList} catMap={s.catMap} onEdit={onEdit} members={s.ledger?.memberNames} empty={`${selected.slice(5).replace('-', '/')} 沒有紀錄`} />
+      <DayPanel s={s} date={selected} onChange={pickDay} onOpenRecord={onEdit} />
     </div>
   );
 }

@@ -215,9 +215,8 @@ export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate
 }
 
 // ---------------- 期間明細（某一天／某個月／自訂區間） ----------------
-export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'all', onClose, onOpenRecord, depth = 0, isTop = true }) {
-  const rng = useShiftableRange({ from: from0, to: to0, label: label0, isTop });
-  const { from, to, label } = rng;
+// 內容本體：彈跳視窗與月曆右側面板共用
+export function RangeBody({ s, from, to, label, type = 'all', nav, onOpenRecord, closeBtn = null, swipe = {} }) {
   const list = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to && (type === 'all' || r.type === type)), [s.records, from, to, type]);
   const [filter, setFilter] = useState(null); // 篩選分類：`${type}|${categoryId}`
   const shown = filter ? list.filter((r) => `${r.type}|${r.categoryId}` === filter) : list;
@@ -241,9 +240,9 @@ export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'al
   const net = inc - exp;
 
   return (
-    <Modal onClose={onClose} depth={depth} className="range-detail" swipe={rng.swipe}>
+    <div className="range-body" {...swipe}>
       <div className={`detail-hero ${heroClass}`}>
-        <CloseBtn depth={depth} onClose={onClose} />
+        {closeBtn}
         <span className="cat-icon lg range-ico"><CalendarDays size="1em" /></span>
         <div className="detail-hero-text">
           <small>{typeLabel}明細{single ? ` · ${weekday(from)}` : ''}</small>
@@ -253,7 +252,7 @@ export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'al
           {type === 'expense' ? `-${money(exp)}` : type === 'income' ? money(inc) : `${net < 0 ? '$-' : '$'}${fmt(Math.abs(net))}`}
         </div>
       </div>
-      <RangeNav r={rng} />
+      {nav}
 
       <div className="detail-stats three">
         <div className="exp"><small>支出</small><b>{money(exp)}</b></div>
@@ -284,6 +283,47 @@ export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'al
         <RecordList records={shown} catMap={s.catMap} onEdit={onOpenRecord} members={s.ledger?.memberNames} dayClickable={!single} hideDayHeader={single}
           empty={filter ? `${single ? '這天' : '這段期間'}沒有「${filterCat?.name || '未分類'}」的紀錄` : single ? '這天沒有紀錄' : '這段期間沒有紀錄'} />
       </div>
+    </div>
+  );
+}
+
+export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'all', onClose, onOpenRecord, depth = 0, isTop = true }) {
+  const rng = useShiftableRange({ from: from0, to: to0, label: label0, isTop });
+  return (
+    <Modal onClose={onClose} depth={depth} className="range-detail" swipe={rng.swipe}>
+      <RangeBody s={s} from={rng.from} to={rng.to} label={rng.label} type={type} onOpenRecord={onOpenRecord}
+        nav={<RangeNav r={rng} />} closeBtn={<CloseBtn depth={depth} onClose={onClose} />} />
     </Modal>
+  );
+}
+
+// 月曆右側（手機在下方）的當日明細面板；日期由月曆控制
+export function DayPanel({ s, date, onChange, onOpenRecord }) {
+  const prev = addDays(date, -1), next = addDays(date, 1);
+  const short = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+  const touch = useRef(null);
+  const swipe = {
+    onTouchStart: (e) => { touch.current = [e.touches[0].clientX, e.touches[0].clientY]; },
+    onTouchEnd: (e) => {
+      if (!touch.current) return;
+      const dx = e.changedTouches[0].clientX - touch.current[0], dy = e.changedTouches[0].clientY - touch.current[1];
+      touch.current = null;
+      if (Math.abs(dx) > 60 && Math.abs(dy) < 50) onChange(dx < 0 ? next : prev);
+    },
+  };
+  const isToday = date === todayKey();
+  const nav = (
+    <div className="range-nav">
+      <button onClick={() => onChange(prev)} aria-label="前一天"><ChevronLeft size={18} strokeWidth={2.8} />{short(prev)}</button>
+      <span className="range-nav-mid">
+        {isToday ? <small>今天</small> : <button className="link" onClick={() => onChange(todayKey())}>回到今天</button>}
+      </span>
+      <button onClick={() => onChange(next)} aria-label="後一天">{short(next)}<ChevronRight size={18} strokeWidth={2.8} /></button>
+    </div>
+  );
+  return (
+    <div className="day-panel">
+      <RangeBody s={s} from={date} to={date} label={`${date.replace(/-/g, '/')} ${weekday(date)}`} onOpenRecord={onOpenRecord} nav={nav} swipe={swipe} />
+    </div>
   );
 }
