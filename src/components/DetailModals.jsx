@@ -215,10 +215,13 @@ export function RecordDetail({ s, record, onClose, onEdit, onDelete, onDuplicate
 }
 
 // ---------------- 期間明細（某一天／某個月／自訂區間） ----------------
-export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'all', onClose, onOpenRecord, onOpenCategory, depth = 0, isTop = true }) {
+export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'all', onClose, onOpenRecord, depth = 0, isTop = true }) {
   const rng = useShiftableRange({ from: from0, to: to0, label: label0, isTop });
   const { from, to, label } = rng;
   const list = useMemo(() => s.records.filter((r) => r.date >= from && r.date <= to && (type === 'all' || r.type === type)), [s.records, from, to, type]);
+  const [filter, setFilter] = useState(null); // 篩選分類：`${type}|${categoryId}`
+  const shown = filter ? list.filter((r) => `${r.type}|${r.categoryId}` === filter) : list;
+  const shownTotal = shown.reduce((a, r) => a + (r.type === 'expense' ? -r.amount : r.amount), 0);
   const exp = list.filter((r) => r.type === 'expense').reduce((a, r) => a + r.amount, 0);
   const inc = list.filter((r) => r.type === 'income').reduce((a, r) => a + r.amount, 0);
   const cats = useMemo(() => {
@@ -227,6 +230,11 @@ export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'al
     return [...m.entries()].map(([k, v]) => { const [t, id] = k.split('|'); return { type: t, id, value: v, cat: s.catMap[id] }; })
       .sort((a, b) => (a.type === b.type ? b.value - a.value : a.type === 'expense' ? -1 : 1));
   }, [list, s.catMap]);
+  // 切換日期後，篩選中的分類若沒有紀錄也保留標籤，方便清除
+  const chips = filter && !cats.some((c) => `${c.type}|${c.id}` === filter)
+    ? [...cats, { type: filter.split('|')[0], id: filter.split('|')[1], value: 0, cat: s.catMap[filter.split('|')[1]] }]
+    : cats;
+  const filterCat = filter ? s.catMap[filter.split('|')[1]] : null;
   const single = from === to;
   const heroClass = type === 'income' ? 'income' : type === 'expense' ? 'expense' : 'neutral';
   const typeLabel = type === 'income' ? '收入' : type === 'expense' ? '支出' : '收支';
@@ -253,10 +261,11 @@ export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'al
         <div><small>筆數</small><b>{list.length}</b></div>
       </div>
 
-      {cats.length > 0 && (
-        <div className="range-cats">
-          {cats.map((c) => (
-            <button key={c.type + c.id} className="cat-chip" onClick={() => onOpenCategory({ categoryId: c.id, type: c.type, from, to, label })}>
+      {chips.length > 0 && (
+        <div className={`range-cats ${filter ? 'filtering' : ''}`}>
+          {chips.map((c) => (
+            <button key={c.type + c.id} className={`cat-chip ${filter === `${c.type}|${c.id}` ? 'on' : ''}`} aria-pressed={filter === `${c.type}|${c.id}`}
+              onClick={() => setFilter((f) => (f === `${c.type}|${c.id}` ? null : `${c.type}|${c.id}`))}>
               <span className="chip-dot" style={{ background: c.cat?.color }}><CatGlyph icon={c.cat?.icon || 'tag'} /></span>
               {c.cat?.name || '未分類'}<small className={c.type === 'expense' ? 'neg' : 'pos'}>{c.type === 'expense' ? '-' : '+'}{fmt(c.value)}</small>
             </button>
@@ -264,8 +273,16 @@ export function RangeDetail({ s, from: from0, to: to0, label: label0, type = 'al
         </div>
       )}
 
+      {filter && (
+        <div className="filter-bar">
+          <span>篩選「{filterCat?.name || '未分類'}」· {shown.length} 筆 · 合計 <b className={shownTotal < 0 ? 'neg' : 'pos'}>{shownTotal < 0 ? `$-${fmt(-shownTotal)}` : money(shownTotal)}</b></span>
+          <button className="link" onClick={() => setFilter(null)}>清除</button>
+        </div>
+      )}
+
       <div className="detail-list">
-        <RecordList records={list} catMap={s.catMap} onEdit={onOpenRecord} members={s.ledger?.memberNames} dayClickable={!single} hideDayHeader={single} empty={single ? "這天沒有紀錄" : "這段期間沒有紀錄"} />
+        <RecordList records={shown} catMap={s.catMap} onEdit={onOpenRecord} members={s.ledger?.memberNames} dayClickable={!single} hideDayHeader={single}
+          empty={filter ? `${single ? '這天' : '這段期間'}沒有「${filterCat?.name || '未分類'}」的紀錄` : single ? '這天沒有紀錄' : '這段期間沒有紀錄'} />
       </div>
     </Modal>
   );

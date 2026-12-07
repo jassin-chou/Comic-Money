@@ -720,3 +720,13 @@ button.cat-chip:hover { box-shadow: 2px 2px 0 var(--line); }
 .range-nav-mid .link { margin: 0; font-size: 0.8125rem; }
 .range-detail .detail-list .day-card > .rec-item:first-child { border-top: none; }
 @media (max-width: 1023px) { .range-nav-mid small { display: none; } }
+
+/* ---------- 期間明細：分類篩選 ---------- */
+.cat-chip.on { background: var(--accent); box-shadow: 2px 2px 0 var(--line); }
+.range-cats.filtering .cat-chip:not(.on) { opacity: .55; }
+.range-cats.filtering .cat-chip:not(.on):hover { opacity: 1; }
+.filter-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 12px; padding: 8px 12px;
+  background: var(--soft); border-radius: 12px; font-size: 0.875rem; font-weight: 700;
+}
+.filter-bar .link { margin: 0; white-space: nowrap; }
