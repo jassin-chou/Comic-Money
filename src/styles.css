@@ -189,7 +189,7 @@ input, select { font: inherit; color: var(--ink); }
 .keypad .ok { grid-column: span 3; }
 .keypad .ok.expense { background: var(--exp); } .keypad .ok.income { background: var(--inc); }
 
-/* ---------- 日曆 ---------- */
+/* ---------- 月曆 ---------- */
 .calendar-wrap { padding: 0 0 8px; }
 .card { border: var(--bw) solid var(--line); border-radius: var(--r); background: var(--paper); padding: 14px; margin: 0 16px 14px; }
 .calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 10px 8px; }
@@ -730,3 +730,21 @@ button.cat-chip:hover { box-shadow: 2px 2px 0 var(--line); }
   background: var(--soft); border-radius: 12px; font-size: 0.875rem; font-weight: 700;
 }
 .filter-bar .link { margin: 0; white-space: nowrap; }
+
+/* ---------- 桌機月曆模式：隱藏左側總覽，月曆佔滿寬度、右側顯示選取日 ---------- */
+@media (min-width: 1024px) {
+  .home-grid.cal-only { grid-template-columns: minmax(0, 1fr); }
+  .cal-only .calendar-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+  .cal-only .calendar-wrap > .calendar { margin: 0; padding: 14px 12px; gap: 6px; }
+  .cal-only .cal-w { font-size: 0.875rem; padding-bottom: 6px; }
+  .cal-only .cal-d { min-height: 92px; padding: 8px 2px; border-radius: 12px; }
+  .cal-only .cal-d:hover { background: var(--soft); }
+  .cal-only .cal-d.sel:hover { background: var(--exp); }
+  .cal-only .cal-d .n { font-size: 1.125rem; }
+  .cal-only .cal-d .amt { font-size: 0.8125rem; padding: 1px 8px; margin-top: 4px; }
+  .cal-only .calendar-wrap > .day-list, .cal-only .calendar-wrap > .empty-card { position: sticky; top: 96px; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .cal-only .calendar-wrap { grid-template-columns: minmax(0, 1fr); }
+  .cal-only .calendar-wrap > .day-list, .cal-only .calendar-wrap > .empty-card { position: static; }
+}

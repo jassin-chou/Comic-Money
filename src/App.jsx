@@ -138,7 +138,7 @@ export default function App() {
   const monthList = s.records.filter((r) => r.date?.startsWith(monthKey));
   const navItems = [
     ['home-list', House, '明細', view === 'home' && homeMode === 'list', () => { setHomeMode('list'); go('home'); }],
-    ['home-cal', CalendarDays, '日曆', view === 'home' && homeMode === 'calendar', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
+    ['home-cal', CalendarDays, '月曆', view === 'home' && homeMode === 'calendar', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
     ['reports', ChartPie, '報表', view === 'reports', () => go('reports')],
     ['search', SearchIcon, '搜尋', view === 'search', () => go('search')],
     ['settings', SettingsIcon, '設定', view === 'settings', () => go('settings', isDesktop ? 'theme' : null)],
@@ -200,7 +200,7 @@ export default function App() {
               <div><b>{s.ledger.name}</b><br /><small>{s.user.name}</small></div>
             </div>
             {[
-              [CalendarDays, '日曆檢視', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
+              [CalendarDays, '月曆', () => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); go('home'); }],
               [ChartPie, '帳務報表', () => go('reports')],
               [SearchIcon, '搜尋', () => go('search')],
               [Tags, '分類管理', () => go('settings', 'categories')],

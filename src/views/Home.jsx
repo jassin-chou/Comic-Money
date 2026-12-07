@@ -40,6 +40,7 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
   const unit = period.mode === 'year' ? '年' : '月';
   const budget = Number(s.ledger?.budget || 0) * (period.mode === 'year' ? 12 : 1);
   const { openRange, openCategory } = useDetail();
+  const calMode = homeMode === 'calendar' && period.mode === 'month';
   const range = periodRange(period);
   const openType = (type) => openRange({ ...range, type });
   const sliceCat = (type) => (d) => openCategory({ categoryId: d.id, type, ...range });
@@ -66,12 +67,13 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
           <button onClick={() => shift(1)} aria-label="下一期"><ChevronRight size={22} strokeWidth={3} /></button>
         </div>
         <button className="pill" onClick={() => setPeriod({ ...period, mode: period.mode === 'month' ? 'year' : 'month' })}>{unit}</button>
-        <button className={`icon-btn plain ${homeMode === 'calendar' ? 'active' : ''}`} onClick={() => setHomeMode(homeMode === 'calendar' ? 'list' : 'calendar')} aria-label="日曆">
+        <button className={`icon-btn plain ${homeMode === 'calendar' ? 'active' : ''}`} onClick={() => setHomeMode(homeMode === 'calendar' ? 'list' : 'calendar')} aria-label="月曆">
           <CalendarDays size={24} strokeWidth={2.4} />
         </button>
       </header>
 
-      <div className="home-grid">
+      <div className={`home-grid ${calMode && isDesktop ? 'cal-only' : ''}`}>
+      {!(calMode && isDesktop) && (
       <div className="home-left">
       <section className="summary">
         <button className="sum-label left" onClick={() => openType('expense')}>
@@ -128,14 +130,15 @@ export default function Home({ s, period, setPeriod, onEdit, onCategory, onMenu,
         </section>
       )}
       </div>
+      )}
 
       <div className="home-right">
       {isDesktop && (
         <div className="right-head">
-          <h2>{homeMode === 'calendar' && period.mode === 'month' ? '日曆' : '收支明細'}</h2>
+          <h2>{homeMode === 'calendar' && period.mode === 'month' ? '月曆' : '收支明細'}</h2>
           <div className="seg small">
             <button className={homeMode !== 'calendar' || period.mode !== 'month' ? 'on' : ''} onClick={() => setHomeMode('list')}><List size="1em" className="inline-ico" /> 列表</button>
-            <button className={homeMode === 'calendar' && period.mode === 'month' ? 'on' : ''} onClick={() => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); }}><CalendarDays size="1em" className="inline-ico" /> 日曆</button>
+            <button className={homeMode === 'calendar' && period.mode === 'month' ? 'on' : ''} onClick={() => { setHomeMode('calendar'); setPeriod({ ...period, mode: 'month' }); }}><CalendarDays size="1em" className="inline-ico" /> 月曆</button>
           </div>
         </div>
       )}
