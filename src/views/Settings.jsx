@@ -3,9 +3,10 @@ import { THEMES, buildCustomTheme, SWATCHES, FONT_SIZES, FONT_FAMILIES, money, s
 import { CatGlyph, ICON_GROUPS } from '../lib/icons.jsx';
 import { parseImport, planImport } from '../lib/importer.js';
 import { useDetail } from '../lib/detailContext.js';
+import { HexInput, EyeDropperButton, ImageColorPicker, eyeDropperSupported } from '../components/ColorTools.jsx';
 import {
   Palette, Tags, Repeat, Target, Users, Lock, BellRing, FileDown, CircleUser, ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
-  Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus, Maximize, Minimize,
+  Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus, Maximize, Minimize, ImagePlus,
 } from 'lucide-react';
 
 const SECTIONS = [
@@ -111,8 +112,12 @@ const CUSTOM_FIELDS = [['bg', '背景'], ['exp', '支出'], ['inc', '收入'], [
 
 function CustomThemeEditor({ value, active, onSave }) {
   const [v, setV] = useState(value);
+  const [slot, setSlot] = useState('bg');
+  const [imgOpen, setImgOpen] = useState(false);
   const t = buildCustomTheme(v);
   const changed = JSON.stringify(v) !== JSON.stringify(value);
+  const set = (k, hex) => setV((x) => ({ ...x, [k]: hex }));
+  const slotLabel = CUSTOM_FIELDS.find(([k]) => k === slot)[1];
   return (
     <div className={`card custom-theme ${active ? 'active' : ''}`}>
       <div className="custom-preview" style={{ background: t.bg, borderColor: t.dark ? '#0E0F18' : '#1F1F1F' }}>
@@ -124,12 +129,26 @@ function CustomThemeEditor({ value, active, onSave }) {
       </div>
       <div className="custom-fields">
         {CUSTOM_FIELDS.map(([k, label]) => (
-          <label key={k} className="custom-field">
-            <span className="custom-swatch" style={{ background: v[k] }}><input type="color" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></span>
+          <div key={k} className={`custom-field ${slot === k ? 'on' : ''}`} onClick={() => setSlot(k)}>
+            <label className="custom-swatch" style={{ background: v[k] }} title="點選調色盤">
+              <input type="color" value={v[k]} onChange={(e) => set(k, e.target.value)} />
+            </label>
             <small>{label}</small>
-          </label>
+            <div className="custom-tools">
+              <HexInput value={v[k]} onChange={(h) => set(k, h)} />
+              <EyeDropperButton onPick={(h) => set(k, h)} />
+            </div>
+          </div>
         ))}
       </div>
+      {eyeDropperSupported()
+        ? <p className="muted tool-hint"><Pipette size="1em" className="inline-ico" /> 滴管：點一下後可吸取螢幕上任何地方的顏色（按 Esc 取消）</p>
+        : <p className="muted tool-hint">這個瀏覽器不支援螢幕滴管，可改用「從圖片取色」，先截圖再選</p>}
+      {imgOpen ? (
+        <ImageColorPicker slotLabel={slotLabel} onPick={(h) => set(slot, h)} onClose={() => setImgOpen(false)} />
+      ) : (
+        <button className="outline-btn" onClick={() => setImgOpen(true)}><ImagePlus size={18} strokeWidth={2.4} /> 從圖片取色</button>
+      )}
       <label className="check-row">
         <input type="checkbox" checked={!!v.dark} onChange={(e) => setV({ ...v, dark: e.target.checked })} /> 深色底（卡片用深色、文字用淺色）
       </label>
