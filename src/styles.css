@@ -842,14 +842,6 @@ button.cat-chip:hover { box-shadow: 2px 2px 0 var(--line); }
 .mrt-actions { display: flex; gap: 8px; margin-top: 6px; }
 .mrt-actions .big-btn { margin: 0; flex: 1; }
 .mrt-results { max-height: min(58vh, 560px); }
-.mrt-status { display: flex; align-items: center; gap: 12px; }
-.mrt-status b { display: block; }
-.mrt-status small { display: block; margin-top: 2px; }
-.mrt-status.ok { background: var(--inc); color: #1f1f1f; }
-.mrt-status.ok .muted { color: #1f1f1f; opacity: .7; }
-.ext-link { align-self: flex-start; font-size: 0.875rem; }
-.spin { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 @media (min-width: 1024px) { .mrt-sheet { max-width: 760px; } .mrt-map { height: min(62vh, 620px); } }
 .mrt-tools .mrt-search { min-width: 0; }
 .mrt-tools .mini { flex-shrink: 0; }

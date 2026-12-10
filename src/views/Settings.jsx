@@ -6,9 +6,8 @@ import { useDetail } from '../lib/detailContext.js';
 import { HexInput, EyeDropperButton, ImageColorPicker, eyeDropperSupported } from '../components/ColorTools.jsx';
 import {
   Palette, Tags, Repeat, Target, Users, Lock, BellRing, FileDown, CircleUser, ChevronLeft, ChevronRight, ChevronUp, ChevronDown,
-  Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus, Maximize, Minimize, ImagePlus, TrainFront, RefreshCw, KeyRound, ExternalLink,
+  Pencil, X, Check, BookOpen, Crown, Smile, Download, Upload, TriangleAlert, Cloud, Pipette, Type, Plus, Maximize, Minimize, ImagePlus,
 } from 'lucide-react';
-import { fetchTdxFares, parseFareCSV, officialFare } from '../lib/mrt.js';
 
 const SECTIONS = [
   ['theme', Palette, '主題與字體'],
@@ -19,7 +18,6 @@ const SECTIONS = [
   ['lock', Lock, '密碼鎖'],
   ['reminder', BellRing, '記帳提醒'],
   ['data', FileDown, '匯出 / 匯入'],
-  ['mrt', TrainFront, '捷運票價資料'],
   ['account', CircleUser, '帳號'],
 ];
 
@@ -40,7 +38,7 @@ export default function Settings({ s, section, setSection, theme, setTheme, cust
   );
   if (!current) return <div className="page">{menu}</div>;
   const title = SECTIONS.find((x) => x[0] === current)?.[2];
-  const Comp = { theme: ThemePanel, categories: CategoryPanel, recurring: RecurringPanel, budget: BudgetPanel, ledger: LedgerPanel, lock: LockPanel, reminder: ReminderPanel, data: DataPanel, mrt: MrtPanel, account: AccountPanel }[current];
+  const Comp = { theme: ThemePanel, categories: CategoryPanel, recurring: RecurringPanel, budget: BudgetPanel, ledger: LedgerPanel, lock: LockPanel, reminder: ReminderPanel, data: DataPanel, account: AccountPanel }[current];
   const panel = (
     <div className="settings-panel">
       <div className="page-head">
@@ -492,82 +490,6 @@ function DataPanel({ s, toast }) {
           </div>
         </div>
       )}
-    </>
-  );
-}
-
-// ---------------- 捷運票價資料 ----------------
-function MrtPanel({ s, toast }) {
-  const t = s.userDoc?.mrtFares;
-  const [id, setId] = useState(s.userDoc?.tdx?.id || '');
-  const [secret, setSecret] = useState(s.userDoc?.tdx?.secret || '');
-  const [busy, setBusy] = useState('');
-  const [report, setReport] = useState(null);
-  const count = t?.fares ? t.fares.filter((x) => x > 0).length : 0;
-
-  const save = async (res) => {
-    await s.setPref({ mrtFares: res.table });
-    setReport(res);
-    toast(`已載入 ${res.filled} 組站點票價`);
-  };
-  const fromTdx = async () => {
-    if (!id.trim() || !secret.trim()) return toast('請先填 Client ID 與 Client Secret');
-    setBusy('tdx');
-    try {
-      await s.setPref({ tdx: { id: id.trim(), secret: secret.trim() } });
-      await save(await fetchTdxFares(id, secret));
-    } catch (e) {
-      toast(e.message === 'Failed to fetch' ? '連不到 TDX（網路或瀏覽器擋下了請求）' : e.message);
-    } finally { setBusy(''); }
-  };
-  const fromCsv = async (file) => {
-    setBusy('csv');
-    try { await save(parseFareCSV(new Uint8Array(await file.arrayBuffer()))); } catch (e) { toast('匯入失敗：' + e.message); } finally { setBusy(''); }
-  };
-  const sample = t ? officialFare(t, '台北車站', '市政府') : null;
-
-  return (
-    <>
-      <div className={`card mrt-status ${t ? 'ok' : ''}`}>
-        <TrainFront size={28} strokeWidth={2.3} />
-        <div className="grow">
-          {t ? (
-            <>
-              <b>已載入官方票價：{count.toLocaleString()} 組站點</b>
-              <small className="muted">{t.source} · {t.updated} 更新{sample ? ` · 例：台北車站→市政府 $${sample}` : ''}</small>
-            </>
-          ) : (
-            <>
-              <b>還沒有票價資料</b>
-              <small className="muted">用下面任一種方式載入一次，之後所有裝置都能用；票價調整時再更新即可。</small>
-            </>
-          )}
-        </div>
-      </div>
-      {report?.unknown?.length > 0 && <p className="muted">有 {report.unknown.length} 個站名對不到（已略過）：{report.unknown.slice(0, 12).join('、')}</p>}
-
-      <h3 className="section-title">方式一：TDX 官方 API（推薦，一鍵更新）</h3>
-      <div className="card form">
-        <p className="muted">
-          交通部「運輸資料流通服務平臺 TDX」提供臺北捷運起訖站票價。免費註冊會員後，在「會員中心 → API 金鑰」可拿到 Client ID 與 Client Secret。
-          金鑰會存在你的帳號資料裡，只有你看得到。
-        </p>
-        <a className="link ext-link" href="https://tdx.transportdata.tw/" target="_blank" rel="noreferrer">前往 TDX 網站（右上角註冊／登入） <ExternalLink size="1em" className="inline-ico" /></a>
-        <label>Client ID<input value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" spellCheck={false} /></label>
-        <label>Client Secret<input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" spellCheck={false} /></label>
-        <button className="big-btn" disabled={!!busy} onClick={fromTdx}>
-          {busy === 'tdx' ? <><RefreshCw size={18} strokeWidth={2.6} className="spin" /> 下載中…</> : <><KeyRound size={18} strokeWidth={2.6} /> {t ? '從 TDX 更新票價' : '從 TDX 載入票價'}</>}
-        </button>
-      </div>
-
-      <h3 className="section-title">方式二：匯入官方 CSV（免註冊）</h3>
-      <div className="card form">
-        <p className="muted">到「政府資料開放平臺」搜尋「臺北捷運系統票價」，下載 CSV 檔後在這裡選擇。（不含環狀線時，環狀線的站點會查不到票價）</p>
-        <a className="link ext-link" href="https://data.gov.tw/" target="_blank" rel="noreferrer">前往政府資料開放平臺 <ExternalLink size="1em" className="inline-ico" /></a>
-        <label className="big-btn file alt">{busy === 'csv' ? '匯入中…' : <><Upload size={20} strokeWidth={2.6} /> 選擇票價 CSV</>}
-          <input type="file" accept=".csv,text/csv" disabled={!!busy} onChange={(e) => e.target.files[0] && fromCsv(e.target.files[0]).finally(() => (e.target.value = ''))} />
-        </label>
-      </div>
     </>
   );
 }

@@ -4,7 +4,7 @@ import { CatGlyph } from '../lib/icons.jsx';
 import { X, Trash2, Delete, CalendarDays, Plus, TrainFront } from 'lucide-react';
 import MetroPicker from './MetroPicker.jsx';
 
-export default function RecordForm({ initial, categories, records, mrtFares, onMrtSettings, onSave, onDelete, onClose, onManage }) {
+export default function RecordForm({ initial, categories, records, onSave, onDelete, onClose, onManage }) {
   const editing = Boolean(initial?.id);
   const [type, setType] = useState(initial?.type || 'expense');
   const [categoryId, setCategoryId] = useState(initial?.categoryId || '');
@@ -169,7 +169,7 @@ export default function RecordForm({ initial, categories, records, mrtFares, onM
         </div>
       </div>
       {mrtOpen && (
-        <MetroPicker records={records} fareTable={mrtFares} onOpenSettings={onMrtSettings} onClose={() => setMrtOpen(false)}
+        <MetroPicker records={records} onClose={() => setMrtOpen(false)}
           onApply={({ from, to, amount }) => {
             setNote(`捷運${from}-${to}`);
             if (amount) setExpr(String(amount));

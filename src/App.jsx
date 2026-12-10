@@ -82,6 +82,11 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', h);
   }, []);
 
+  // 舊版存過的捷運票價表／TDX 金鑰已不再需要，自動清掉
+  useEffect(() => {
+    if (s.userDoc?.mrtFares || s.userDoc?.tdx) s.setPref({ mrtFares: null, tdx: null });
+  }, [s.userDoc?.mrtFares, s.userDoc?.tdx]); // eslint-disable-line
+
   // 有彈跳視窗時鎖住背景頁面，避免滾輪捲到後面
   const overlayOpen = Boolean(form || modals.length || drawer || fsHelp);
   useEffect(() => {
@@ -228,8 +233,7 @@ export default function App() {
       )))}
 
       {form && (
-        <RecordForm initial={form} categories={s.categories} records={s.records} mrtFares={s.userDoc?.mrtFares}
-          onMrtSettings={() => { setForm(null); go('settings', 'mrt'); }}
+        <RecordForm initial={form} categories={s.categories} records={s.records}
           onSave={async (r) => { await s.saveRecord(r); toast(r.id ? '已更新' : '記好了！'); }}
           onDelete={async (id) => { if (await deleteRecord({ id })) setForm(null); }}
           onClose={() => setForm(null)}

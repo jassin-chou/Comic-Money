@@ -1,7 +1,7 @@
 // 捷運快捷：在路網圖上選起站、訖站，用官方票價表帶出票價
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, ArrowRight, Check, Search, TrainFront, X, History, ZoomIn, ZoomOut, Settings } from 'lucide-react';
-import { STATION_LINES, ALL_STATIONS, normStation, officialFare, recentTrips } from '../lib/mrt.js';
+import { ArrowLeftRight, ArrowRight, Check, Search, TrainFront, X, History, ZoomIn, ZoomOut } from 'lucide-react';
+import { STATION_LINES, ALL_STATIONS, normStation, officialFare, recentTrips, FARE_SOURCE } from '../lib/mrt.js';
 import MetroMap from './MetroMap.jsx';
 import { fmt } from '../lib/utils.js';
 
@@ -13,7 +13,7 @@ function LineBadges({ name }) {
   );
 }
 
-export default function MetroPicker({ records, fareTable, onClose, onApply, onOpenSettings }) {
+export default function MetroPicker({ records, onClose, onApply }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [slot, setSlot] = useState('from');
@@ -43,8 +43,7 @@ export default function MetroPicker({ records, fareTable, onClose, onApply, onOp
     setQ('');
   };
   const swap = () => { setFrom(to); setTo(from); };
-  const fare = from && to ? officialFare(fareTable, from, to) : null;
-  const hasTable = Boolean(fareTable?.fares);
+  const fare = from && to ? officialFare(from, to) : null;
 
   return (
     <div className="sheet-backdrop nested" onClick={(e) => { e.stopPropagation(); onClose(); }}>
@@ -52,7 +51,7 @@ export default function MetroPicker({ records, fareTable, onClose, onApply, onOp
         <div className="sheet-head">
           <button className="icon-btn" onClick={onClose} aria-label="關閉"><X size={20} strokeWidth={2.6} /></button>
           <b className="mrt-title"><TrainFront size={20} strokeWidth={2.4} /> 捷運票價</b>
-          <button className="icon-btn" onClick={onOpenSettings} aria-label="票價資料設定" title="票價資料設定"><Settings size={18} strokeWidth={2.4} /></button>
+          <span style={{ width: 36 }} />
         </div>
 
         <div className="mrt-od">
@@ -73,13 +72,12 @@ export default function MetroPicker({ records, fareTable, onClose, onApply, onOp
             {fare ? (
               <>
                 <div className="mrt-fare">全票 <b>${fmt(fare)}</b></div>
-                <small className="mrt-src">{fareTable.source} · {fareTable.updated} 更新</small>
+                <small className="mrt-src">{FARE_SOURCE}</small>
               </>
             ) : (
-              <small className="mrt-src">{hasTable ? '票價表裡沒有這組站點' : '還沒有票價資料，請先到設定載入官方票價（只要做一次）'}</small>
+              <small className="mrt-src">查無這組站點的票價</small>
             )}
             <div className="mrt-actions">
-              {!hasTable && <button className="big-btn alt" onClick={onOpenSettings}><Settings size={18} strokeWidth={2.6} /> 載入票價</button>}
               <button className="big-btn" onClick={() => onApply({ from, to, amount: fare })}>
                 <Check size={20} strokeWidth={3} /> 帶入：捷運{from}-{to}{fare ? ` $${fmt(fare)}` : ''}
               </button>
