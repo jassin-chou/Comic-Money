@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { calc, fmt, todayKey, weekday } from '../lib/utils.js';
 import { CatGlyph } from '../lib/icons.jsx';
-import { X, Trash2, Delete, CalendarDays, Plus } from 'lucide-react';
+import { X, Trash2, Delete, CalendarDays, Plus, TrainFront } from 'lucide-react';
+import MetroPicker from './MetroPicker.jsx';
 
 export default function RecordForm({ initial, categories, records, onSave, onDelete, onClose, onManage }) {
   const editing = Boolean(initial?.id);
@@ -73,8 +74,11 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
     } finally { setBusy(false); }
   };
 
+  const [mrtOpen, setMrtOpen] = useState(false);
+
   useEffect(() => {
     const h = (e) => {
+      if (mrtOpen) return; // 捷運視窗開著時，鍵盤交給它
       if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') submit(); return; }
       if (/^[0-9.]$/.test(e.key)) press(e.key);
       else if (e.key === '+' || e.key === '-') press(e.key);
@@ -90,6 +94,8 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
 
   const keys = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '-', '.', '0', 'del', '+'];
   const cat = categories.find((c) => c.id === categoryId);
+  // 交通類分類才顯示捷運快捷
+  const isTransit = type === 'expense' && cat && (/交通|捷運/.test(cat.name) || ['bus', 'train'].includes(cat.icon));
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -131,6 +137,11 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
 
         <div className="note-row">
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="備註（選填）" maxLength={60} />
+          {isTransit && (
+            <button className="mrt-btn" onClick={() => setMrtOpen(true)} title="選起訖站自動帶出票價">
+              <TrainFront size="1.1em" strokeWidth={2.4} /> 捷運
+            </button>
+          )}
           <label className="date-chip">
             <CalendarDays size="1.1em" /> {date === todayKey() ? '今天' : `${date.slice(5).replace('-', '/')} ${weekday(date).slice(2)}`}
             <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
@@ -157,6 +168,14 @@ export default function RecordForm({ initial, categories, records, onSave, onDel
           <button className={`ok ${type}`} disabled={busy} onClick={submit}>{hasOp ? '=' : 'OK'}</button>
         </div>
       </div>
+      {mrtOpen && (
+        <MetroPicker records={records} onClose={() => setMrtOpen(false)}
+          onApply={({ from, to, amount }) => {
+            setNote(`捷運${from}-${to}`);
+            if (amount) setExpr(String(amount));
+            setMrtOpen(false);
+          }} />
+      )}
     </div>
   );
 }
