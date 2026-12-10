@@ -52,49 +52,119 @@ export const STATION_LINES = (() => {
 })();
 export const ALL_STATIONS = [...STATION_LINES.keys()];
 
-// ---- 官方票價（public/mrt-fares.json），找不到檔案就回傳 null ----
-let officialPromise = null;
-export function loadOfficialFares() {
-  if (!officialPromise) {
-    officialPromise = fetch('./mrt-fares.json', { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d?.stations || !d?.fares) return null;
-        const idx = new Map(d.stations.map((n, i) => [normStation(n), i]));
-        return { ...d, idx };
-      })
-      .catch(() => null);
-  }
-  return officialPromise;
-}
-// fares 是上三角矩陣壓成一維：fare(i,j), i<j
-export function officialFare(data, a, b) {
-  if (!data) return null;
-  let i = data.idx.get(normStation(a)), j = data.idx.get(normStation(b));
-  if (i === undefined || j === undefined) return null;
-  if (i === j) return null;
+// ---- 官方票價表 ----
+// 格式：{ source, updated, stations: [站名...], fares: [上三角矩陣壓成一維] }
+// 存在使用者資料（users/{uid}.mrtFares），所有裝置共用
+const CODE_TO_NAME = (() => {
+  const m = new Map();
+  MRT_LINES.forEach((l) => l.stations.forEach((s) => m.set(s.code, s.name)));
+  return m;
+})();
+const tableIdx = new WeakMap();
+const idxOf = (t) => {
+  if (!tableIdx.has(t)) tableIdx.set(t, new Map(t.stations.map((n, i) => [normStation(n), i])));
+  return tableIdx.get(t);
+};
+const triIndex = (i, j, n) => i * n - (i * (i + 1)) / 2 + (j - i - 1);
+
+export function officialFare(table, a, b) {
+  if (!table?.stations || !table?.fares) return null;
+  const idx = idxOf(table);
+  let i = idx.get(normStation(a)), j = idx.get(normStation(b));
+  if (i === undefined || j === undefined || i === j) return null;
   if (i > j) [i, j] = [j, i];
-  const n = data.stations.length;
-  const k = i * n - (i * (i + 1)) / 2 + (j - i - 1);
-  const v = data.fares[k];
+  const v = table.fares[triIndex(i, j, table.stations.length)];
   return v > 0 ? v : null;
 }
 
-// ---- 從自己過去的「捷運A-B」紀錄找票價（雙向，取最近一次） ----
+// 把 [起站, 訖站, 票價] 清單組成票價表；回傳 { table, filled, unknown }
+function buildTable(pairs, source) {
+  const stations = ALL_STATIONS;
+  const n = stations.length;
+  const idx = new Map(stations.map((s, i) => [s, i]));
+  const fares = new Array((n * (n - 1)) / 2).fill(0);
+  const unknown = new Set();
+  let filled = 0;
+  for (const [a0, b0, f] of pairs) {
+    const a = normStation(a0), b = normStation(b0);
+    let i = idx.get(a), j = idx.get(b);
+    if (i === undefined) { unknown.add(a0); continue; }
+    if (j === undefined) { unknown.add(b0); continue; }
+    if (i === j || !(f > 0)) continue;
+    if (i > j) [i, j] = [j, i];
+    const k = triIndex(i, j, n);
+    if (!fares[k]) filled++;
+    fares[k] = f;
+  }
+  return { table: { source, updated: new Date().toISOString().slice(0, 10), stations, fares }, filled, total: fares.length, unknown: [...unknown] };
+}
+
+// 從政府資料開放平臺下載的「臺北捷運系統票價」CSV（UTF-8 或 Big5）
+export function parseFareCSV(buffer) {
+  let text = new TextDecoder('utf-8').decode(buffer);
+  if (text.includes('�')) {
+    try { text = new TextDecoder('big5').decode(buffer); } catch { /* 瀏覽器不支援 big5 */ }
+  }
+  text = text.replace(/^﻿/, '');
+  const rows = text.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
+  const head = rows[0] || [];
+  const find = (...keys) => head.findIndex((h) => keys.some((k) => h.includes(k)));
+  const iFrom = find('起站', '起點', '出發');
+  const iTo = find('訖站', '迄站', '終點', '到達', '目的');
+  const iFare = find('全票', '一般票', '普通票', '票價');
+  if (iFrom < 0 || iTo < 0 || iFare < 0) throw new Error(`找不到起站／訖站／票價欄位（表頭：${head.join('、')}）`);
+  const pairs = rows.slice(1).map((r) => [r[iFrom], r[iTo], Number(String(r[iFare]).replace(/[$,]/g, ''))]);
+  return buildTable(pairs, '政府資料開放平臺 CSV');
+}
+
+// 從 TDX（交通部運輸資料流通服務平臺）抓臺北捷運與環狀線（新北捷運）的起訖站票價
+const TDX_TOKEN = 'https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
+const TDX_ODFARE = (op) => `https://tdx.transportdata.tw/api/basic/v2/Rail/Metro/ODFare/${op}?$format=JSON`;
+
+export async function fetchTdxFares(clientId, clientSecret) {
+  const tr = await fetch(TDX_TOKEN, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId.trim(), client_secret: clientSecret.trim() }),
+  });
+  if (!tr.ok) throw new Error(tr.status === 401 || tr.status === 400 ? 'Client ID 或 Client Secret 不正確' : `取得授權失敗（${tr.status}）`);
+  const { access_token: token } = await tr.json();
+  const pairs = [];
+  const nameOf = (id, nm) => CODE_TO_NAME.get(id) || nm?.Zh_tw || id;
+  for (const op of ['TRTC', 'NTMC']) {
+    const r = await fetch(TDX_ODFARE(op), { headers: { authorization: `Bearer ${token}` } });
+    if (!r.ok) {
+      if (op === 'TRTC') throw new Error(`下載票價失敗（${r.status}）`);
+      continue; // 環狀線資料抓不到就略過
+    }
+    const list = await r.json();
+    for (const it of list) {
+      const fares = it.Fares || [];
+      const adult = fares.filter((f) => f.FareClass === 1);
+      const pick = adult.find((f) => f.TicketType === 1) || adult[0] || fares[0];
+      if (!pick) continue;
+      pairs.push([nameOf(it.OriginStationID, it.OriginStationName), nameOf(it.DestinationStationID, it.DestinationStationName), Number(pick.Price)]);
+    }
+  }
+  if (!pairs.length) throw new Error('TDX 沒有回傳票價資料');
+  return buildTable(pairs, 'TDX 運輸資料流通服務平臺');
+}
+
+// ---- 自己過去的「捷運A-B」紀錄：只用來提供「最近路線」快速選站，不用來算票價 ----
 export const TRIP_RE = /^捷運\s*(.+?)\s*[-－~→]\s*(.+?)\s*$/;
-export function historyTrips(records) {
+export function recentTrips(records, limit = 8) {
   const m = new Map();
   records.forEach((r) => {
     if (r.type !== 'expense') return;
     const t = TRIP_RE.exec(r.note || '');
     if (!t) return;
     const a = normStation(t[1]), b = normStation(t[2]);
-    const key = [a, b].sort().join('|');
-    const e = m.get(key) || { a, b, amount: r.amount, date: '', count: 0 };
+    if (!STATION_LINES.has(a) || !STATION_LINES.has(b)) return;
+    const key = `${a}|${b}`;
+    const e = m.get(key) || { a, b, date: '', count: 0 };
     e.count++;
-    if (r.date >= e.date) { e.date = r.date; e.amount = r.amount; e.a = a; e.b = b; }
+    if (r.date > e.date) e.date = r.date;
     m.set(key, e);
   });
-  return m;
+  return [...m.values()].sort((x, y) => y.count - x.count || (x.date < y.date ? 1 : -1)).slice(0, limit);
 }
-export const historyFare = (trips, a, b) => trips.get([normStation(a), normStation(b)].sort().join('|')) || null;

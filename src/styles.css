@@ -821,3 +821,36 @@ button.cat-chip:hover { box-shadow: 2px 2px 0 var(--line); }
 .mrt-results .mrt-st { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; text-align: left; }
 .mrt-results .mrt-st + .mrt-st { border-top: 1.5px solid color-mix(in srgb, var(--line) 12%, transparent); }
 .mrt-note { margin: 10px 2px 0; }
+
+/* ---------- 捷運路網圖 ---------- */
+.mrt-sheet { max-width: 640px; display: flex; flex-direction: column; }
+.mrt-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.mrt-tools .mrt-search { flex: 1; margin: 0; }
+.mrt-tools .mini { width: 34px; height: 34px; display: grid; place-items: center; }
+.mrt-map {
+  height: min(58vh, 560px); overflow: auto; border: var(--bw) solid var(--line); border-radius: 14px; background: #fbfaf6;
+  overscroll-behavior: contain; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch;
+}
+.mrt-map svg { display: block; }
+.mrt-node { cursor: pointer; outline: none; }
+.mrt-label { font: 700 13px var(--font); fill: #1f1f1f; paint-order: stroke; stroke: #fbfaf6; stroke-width: 4px; stroke-linejoin: round; }
+.mrt-node:hover .mrt-label, .mrt-node:focus-visible .mrt-label { fill: #000; text-decoration: underline; }
+.mrt-node:hover circle:nth-child(2) { stroke-width: 4; }
+.mrt-pick { fill: var(--accent); }
+.mrt-pick-text { font: 900 12px var(--font); fill: #1f1f1f; pointer-events: none; }
+.mrt-node.picked .mrt-label { font-weight: 900; font-size: 15px; }
+.mrt-actions { display: flex; gap: 8px; margin-top: 6px; }
+.mrt-actions .big-btn { margin: 0; flex: 1; }
+.mrt-results { max-height: min(58vh, 560px); }
+.mrt-status { display: flex; align-items: center; gap: 12px; }
+.mrt-status b { display: block; }
+.mrt-status small { display: block; margin-top: 2px; }
+.mrt-status.ok { background: var(--inc); color: #1f1f1f; }
+.mrt-status.ok .muted { color: #1f1f1f; opacity: .7; }
+.ext-link { align-self: flex-start; font-size: 0.875rem; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (min-width: 1024px) { .mrt-sheet { max-width: 760px; } .mrt-map { height: min(62vh, 620px); } }
+.mrt-tools .mrt-search { min-width: 0; }
+.mrt-tools .mini { flex-shrink: 0; }
+.form label.big-btn { flex-direction: row; }

@@ -228,7 +228,8 @@ export default function App() {
       )))}
 
       {form && (
-        <RecordForm initial={form} categories={s.categories} records={s.records}
+        <RecordForm initial={form} categories={s.categories} records={s.records} mrtFares={s.userDoc?.mrtFares}
+          onMrtSettings={() => { setForm(null); go('settings', 'mrt'); }}
           onSave={async (r) => { await s.saveRecord(r); toast(r.id ? '已更新' : '記好了！'); }}
           onDelete={async (id) => { if (await deleteRecord({ id })) setForm(null); }}
           onClose={() => setForm(null)}
